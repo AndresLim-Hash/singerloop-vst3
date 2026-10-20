@@ -1,0 +1,205 @@
+# Singer Loop — compila el VST3 en Windows y macOS, pasa los tests y genera los instaladores.
+#
+# Cómo se usa (sin instalar nada en tu ordenador):
+#   1. Sube esta carpeta a un repositorio de GitHub (puede ser privado).
+#   2. Pestaña "Actions" -> "Instaladores" -> "Run workflow" (o haz push a main).
+#   3. Al terminar, abre la ejecución y descarga de "Artifacts":
+#         SingerLoop-Windows-Setup   (el .exe)
+#         SingerLoop-macOS-pkg       (el .pkg)
+#   4. Para publicarlos como "Release", crea una etiqueta:  git tag v1.0.0 && git push origin v1.0.0
+#
+# Opcional (macOS, para evitar el aviso de "desarrollador no identificado"): define estos "secrets" del repositorio
+#   MACOS_CERTS_P12            .p12 en base64 con los certificados "Developer ID Application" y "Developer ID Installer"
+#   MACOS_CERTS_PASSWORD       contraseña de ese .p12
+#   MACOS_APP_IDENTITY         p. ej.  Developer ID Application: Tu Nombre (ABCDE12345)
+#   MACOS_INSTALLER_IDENTITY   p. ej.  Developer ID Installer: Tu Nombre (ABCDE12345)
+#   APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD     (para notarizar)
+# Si no existen, los instaladores salen sin firmar y funcionan igual (con aviso al abrirlos).
+
+name: Instaladores
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PLUGINVAL_VERSION: v1.0.4
+
+jobs:
+  # ------------------------------------------------------------------------------------------ Windows (VST3 + tests)
+  windows-build:
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versión
+        id: ver
+        shell: bash
+        run: echo "version=$(sed -n 's/^project(SingerLoop VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)" >> "$GITHUB_OUTPUT"
+
+      - name: Configurar
+        run: cmake -S . -B build -A x64
+
+      - name: Compilar
+        run: cmake --build build --config Release --parallel --target SingerLoop_VST3 singerloop_engine_tests
+
+      - name: Tests del motor de audio
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: pluginval (validación del plugin)
+        continue-on-error: true
+        shell: bash
+        run: |
+          curl -sSL -o pluginval.zip "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_Windows.zip"
+          7z x -y pluginval.zip -opluginval > /dev/null
+          ./pluginval/pluginval.exe --strictness-level 5 --timeout-ms 120000 \
+            --validate "build/SingerLoop_artefacts/Release/VST3/Singer Loop.vst3" 2>&1 | tee pluginval-windows.log
+          exit "${PIPESTATUS[0]}"
+
+      - name: Guardar el VST3 compilado
+        uses: actions/upload-artifact@v4
+        with:
+          name: SingerLoop-Windows-vst3
+          path: build/SingerLoop_artefacts/Release/VST3/Singer Loop.vst3
+          if-no-files-found: error
+
+      - name: Guardar el informe de pluginval
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pluginval-windows-log
+          path: pluginval-windows.log
+          if-no-files-found: ignore
+
+  # ------------------------------------------------------------------------------------------ Windows (instalador .exe)
+  windows-installer:
+    needs: windows-build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: SingerLoop-Windows-vst3
+          path: stage/Singer Loop.vst3
+
+      - name: Instalar NSIS
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq nsis
+
+      - name: Crear el instalador
+        run: |
+          VERSION="${{ needs.windows-build.outputs.version }}"
+          makensis -V2 -DVERSION="$VERSION" -DSRC="$PWD/stage" \
+                   -DOUT="$PWD/SingerLoop-$VERSION-Windows-Setup.exe" installers/windows/SingerLoop.nsi
+          ls -la SingerLoop-*.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SingerLoop-Windows-Setup
+          path: SingerLoop-*-Windows-Setup.exe
+          if-no-files-found: error
+
+  # ------------------------------------------------------------------------------------------ macOS (VST3 universal + .pkg)
+  macos:
+    runs-on: macos-latest
+    env:
+      MACOS_CERTS_P12: ${{ secrets.MACOS_CERTS_P12 }}
+      MACOS_CERTS_PASSWORD: ${{ secrets.MACOS_CERTS_PASSWORD }}
+      MACOS_APP_IDENTITY: ${{ secrets.MACOS_APP_IDENTITY }}
+      MACOS_INSTALLER_IDENTITY: ${{ secrets.MACOS_INSTALLER_IDENTITY }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versión
+        id: ver
+        run: echo "version=$(sed -n 's/^project(SingerLoop VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)" >> "$GITHUB_OUTPUT"
+
+      - name: Configurar (binario universal arm64 + x86_64)
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Compilar
+        run: cmake --build build --parallel 4 --target SingerLoop_VST3 singerloop_engine_tests
+
+      - name: Tests del motor de audio
+        run: ctest --test-dir build --output-on-failure
+
+      - name: pluginval (validación del plugin)
+        continue-on-error: true
+        run: |
+          curl -sSL -o pluginval.zip "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_macOS.zip"
+          unzip -q -o pluginval.zip -d pluginval
+          set -o pipefail
+          ./pluginval/pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --timeout-ms 120000 \
+            --validate "build/SingerLoop_artefacts/Release/VST3/Singer Loop.vst3" 2>&1 | tee pluginval-macos.log
+
+      - name: Importar certificados (sólo si hay secrets)
+        if: env.MACOS_CERTS_P12 != ''
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/build.keychain-db"
+          KP="$(uuidgen)"
+          echo "$MACOS_CERTS_P12" | base64 --decode > "$RUNNER_TEMP/certs.p12"
+          security create-keychain -p "$KP" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KP" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/certs.p12" -P "$MACOS_CERTS_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KP" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
+          rm -f "$RUNNER_TEMP/certs.p12"
+
+      - name: Crear el instalador .pkg
+        run: |
+          VERSION="${{ steps.ver.outputs.version }}"
+          installers/macos/build_pkg.sh "build/SingerLoop_artefacts/Release/VST3/Singer Loop.vst3" "$VERSION" "$PWD/out"
+          # el .command va dentro de un zip para que conserve el permiso de ejecución (los artifacts de GitHub lo pierden)
+          (cd installers/macos && zip -q -X "$OLDPWD/out/Desinstalar-SingerLoop-macOS.zip" "Desinstalar Singer Loop.command")
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SingerLoop-macOS-pkg
+          path: |
+            out/SingerLoop-*-macOS.pkg
+            out/Desinstalar-SingerLoop-macOS.zip
+          if-no-files-found: error
+
+      - name: Guardar el informe de pluginval
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pluginval-macos-log
+          path: pluginval-macos.log
+          if-no-files-found: ignore
+
+  # ------------------------------------------------------------------------------------------ Release (al subir una etiqueta vX.Y.Z)
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows-installer, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: SingerLoop-Windows-Setup
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: SingerLoop-macOS-pkg
+          path: dist
+      - name: Publicar release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la dist
+          gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --title "Singer Loop ${GITHUB_REF_NAME}" \
+            --generate-notes dist/SingerLoop-*-Windows-Setup.exe dist/SingerLoop-*-macOS.pkg dist/Desinstalar-SingerLoop-macOS.zip
