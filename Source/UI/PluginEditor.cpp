@@ -28,7 +28,7 @@ juce::File manualFile (bool complete)
 
 juce::String sectionName (int s)
 {
-    static const char* const names[] = { "Cabecera", "Loops", "Grabar", "Reproducir", "Ajustes del loop", "Salida", "MIDI", "Montaje en tu DAW" };
+    static const char* const names[] = { "Cabecera", "Loops", "Grabar", "Reproducir", "Ajustes del loop", "Niveles", "MIDI", "Montaje en tu DAW" };
     return u8 (names[juce::jlimit (0, SingerLoopEditor::numSections - 1, s)]);
 }
 
@@ -97,7 +97,8 @@ public:
                    u8 ("TIME STRETCH: el loop sigue el tempo del proyecto sin cambiar de tono. Apagado, suena a su velocidad original."), Theme::violet),
           tone (p.apvts, sl::ids::tone, "TONO",
                 u8 ("TONO de prueba: seno de 220 Hz a -14 dB. Sirve para comprobar los auriculares y la grabación. Al abrir el proyecto siempre está apagado."), Theme::warning),
-          volume (p.apvts, sl::ids::volume, "Volumen", u8 ("Volumen de todo lo que sale del plugin, de -60 a +6 dB. Doble clic: 0 dB."), Theme::accent),
+          input (p.apvts, sl::ids::input, "Entrada", u8 ("Volumen de lo que entra, de -60 a +12 dB. Cambia lo que se graba. Los loops ya grabados no cambian. Doble clic: 0 dB."), Theme::accent),
+          volume (p.apvts, sl::ids::volume, "Salida", u8 ("Volumen de todo lo que sale del plugin, de -60 a +6 dB. Doble clic: 0 dB."), Theme::accent),
           waves { WaveView (p.engine(), 0), WaveView (p.engine(), 1), WaveView (p.engine(), 2) },
           midiPanel (p)
     {
@@ -105,7 +106,7 @@ public:
         addPanel (secRecord, rRecord, "GRABAR", Theme::accent2);
         addPanel (secPlay, rPlay, "REPRODUCIR", Theme::good);
         addPanel (secLoop, rLoop, "LOOP", Theme::violet);
-        addPanel (secOutput, rOutput, "SALIDA", Theme::accent);
+        addPanel (secOutput, rOutput, "NIVELES", Theme::accent);
 
         put (status, "status", rStatus);
         status.setTooltip (u8 ("STATUS. Verde: todo normal. Naranja: aviso, no se ha perdido nada."));
@@ -124,7 +125,7 @@ public:
         put (helpButton, "help", R (542, 14, 28, 28));
         put (inMeter, "inMeter", R (672, 8, 316, 18));
         put (outMeter, "outMeter", R (672, 30, 316, 18));
-        inMeter.setTooltip (u8 ("ENTRADA: lo que llega a la pista, que es lo que se graba."));
+        inMeter.setTooltip (u8 ("ENTRADA: lo que llega a la pista, ya con el volumen de entrada. Es lo que se graba."));
         outMeter.setTooltip (u8 ("SALIDA: lo que oye el cantante."));
 
         // loops
@@ -166,14 +167,18 @@ public:
         put (autoFade, sl::ids::autoFade, R (rLoop.getX() + 12, 442, 126, 32));
         put (stretch, sl::ids::stretch, R (rLoop.getX() + 12, 482, 126, 32));
 
-        // salida
-        put (volume, sl::ids::volume, R (rOutput.getX() + 38, 440, 100, 98));
-        volume.slider.textFromValueFunction = [] (double v) { return juce::String (v, 1) + " dB"; };
-        volume.slider.updateText();
+        // niveles
+        put (input, sl::ids::input, R (rOutput.getX() + 10, 440, 76, 98));
+        put (volume, sl::ids::volume, R (rOutput.getX() + 90, 440, 76, 98));
+        for (auto* k : { &input, &volume })
+        {
+            k->slider.textFromValueFunction = [] (double v) { return juce::String (v, 1) + " dB"; };
+            k->slider.updateText();
+        }
         put (tone, sl::ids::tone, R (rOutput.getX() + 12, 546, 152, 30));
 
         for (auto [section, panel, title] : { std::tuple (secLoops, rLoops, "LOOPS"), { secRecord, rRecord, "GRABAR" }, { secPlay, rPlay, "REPRODUCIR" },
-                                              { secLoop, rLoop, "LOOP" }, { secOutput, rOutput, "SALIDA" } })
+                                              { secLoop, rLoop, "LOOP" }, { secOutput, rOutput, "NIVELES" } })
         {
             auto* dot = dots.add (new HelpDot (sectionColour (section)));
             dot->setTooltip (u8 ("Guía de ") + sectionName (section) + u8 (", paso a paso. No cambia ningún ajuste."));
@@ -332,10 +337,10 @@ public:
         s.push_back ({ u8 ("5. Qué se oye al parar"), u8 ("SILENCIO: el cantante no oye nada tras STOP. MAIN: vuelve a oír la mezcla."), areas ({ sl::ids::stopMode }), {}, {}, {} });
         s.push_back ({ "6. Ajustes del loop", u8 ("AUTO FADE quita los clics del empalme. TIME STRETCH hace que el loop siga el tempo del proyecto sin cambiar de tono."),
                        areas ({ sl::ids::autoFade, sl::ids::stretch }), {}, u8 ("deja AUTO FADE encendido."), {} });
-        s.push_back ({ "7. Salida", u8 ("El volumen que llega a los auriculares. TONO manda un pitido para comprobar que el cantante oye."),
-                       fixed (rOutput), {}, {}, areas3 ({ sl::ids::volume, sl::ids::tone }) });
+        s.push_back ({ "7. Niveles", u8 ("Entrada: el volumen con el que se graba. Salida: el que llega a los auriculares. TONO manda un pitido para comprobar que el cantante oye."),
+                       fixed (rOutput), {}, {}, areas3 ({ sl::ids::input, sl::ids::volume, sl::ids::tone }) });
         s.push_back ({ "8. STATUS", u8 ("Aquí lees siempre qué está pasando y qué hacer. Verde es normal; naranja, un aviso."), areas ({ "status" }), {}, {}, {} });
-        s.push_back ({ "9. Manos libres", u8 ("Asigna una tecla, un pad o un pedal a cada orden con el botón MIDI. En Ableton Live, mapea los botones con Configure y Ctrl/Cmd+M."),
+        s.push_back ({ "9. Manos libres", u8 ("Asigna una tecla, un pad o un pedal a cada orden con el botón MIDI. En Ableton Live, usa una pista MIDI armada con MIDI To = la pista de Singer Loop."),
                        areas ({ "midi" }), {}, {}, {} });
         s.push_back ({ "Todo listo", u8 ("Los tres loops se guardan dentro de tu proyecto. Este botón vuelve a abrir el tour, las guías y los manuales en PDF."),
                        areas ({ "help" }), {}, {}, {} });
@@ -361,7 +366,7 @@ public:
         {
             case secHeader:
                 add ("Tempo", "El tempo que da tu DAW. En naranja, el DAW no lo está dando y se usan 120 BPM.", fixed (R (344, 6, 116, 44)));
-                add ("Entrada y salida", "ENTRADA es lo que llega a la pista y lo que se graba. SALIDA es lo que oye el cantante. En rojo, está saturando.", fixed (R (594, 4, 398, 48)),
+                add ("Entrada y salida", "ENTRADA es lo que llega a la pista, con el volumen de entrada, y lo que se graba. SALIDA es lo que oye el cantante. En rojo, está saturando.", fixed (R (594, 4, 398, 48)),
                      "pon tu proyecto en marcha: ENTRADA debe moverse.");
                 add ("STATUS", "El mensaje corto y, al lado, qué significa.", areas ({ "status" }));
                 break;
@@ -388,7 +393,9 @@ public:
                      "enciéndelo solo si cambias el tempo después de grabar.");
                 break;
             case secOutput:
-                add ("Volumen", "Afecta a todo lo que sale: la mezcla y los loops. No cambia lo que se graba. Doble clic vuelve a 0 dB.", areas ({ sl::ids::volume }));
+                add ("Entrada", "Sube o baja lo que entra antes de grabarlo. Los loops ya grabados no cambian. Doble clic vuelve a 0 dB.", areas ({ sl::ids::input }),
+                     "con el proyecto en marcha, ajústala hasta que ENTRADA no llegue al rojo.");
+                add ("Salida", "Afecta a todo lo que sale: la mezcla y los loops. No cambia lo que se graba. Doble clic vuelve a 0 dB.", areas ({ sl::ids::volume }));
                 add ("TONO", "Un seno de 220 Hz para comprobar la salida. También se graba, así que apágalo antes de capturar.", areas ({ sl::ids::tone }));
                 break;
             case secMidi:
@@ -491,7 +498,7 @@ private:
     StatusDisplay status;
     Segments bars, recSlot, stopMode;
     ParamButton autoFade, stretch, tone;
-    Knob volume;
+    Knob input, volume;
     std::array<WaveView, 3> waves;
     std::array<BigButton, 3> slotButton;
     BigButton capture, playStop, nextBar;

@@ -57,7 +57,8 @@ struct Params
     bool stretch = false;
     bool stopToMain = false;        // false = AL PARAR: SILENCIO
     bool tone = false;
-    float volumeDb = 0.0f;          // -60..+6
+    float volumeDb = 0.0f;          // -60..+6, todo lo que sale
+    float inputDb = 0.0f;           // -60..+12, lo que entra: cambia lo que se graba y la mezcla que pasa
 };
 
 struct SlotMeta
@@ -232,11 +233,11 @@ private:
     float binMin_ = 0.0f, binMax_ = 0.0f;
     int lastPct_ = -1;
 
-    Ramp dry_, loop_, vol_, toneGain_;
+    Ramp dry_, loop_, vol_, inGain_, toneGain_;
     double tonePhase_ = 0.0;
     bool lastStopToMain_ = false;
     bool lastTone_ = false;
-    float lastVolDb_ = 1000.0f;
+    float lastVolDb_ = 1000.0f, lastInDb_ = 1000.0f;
     bool havePrevParams_ = false;
 
     // --- cola de órdenes (hilo de interfaz -> audio)

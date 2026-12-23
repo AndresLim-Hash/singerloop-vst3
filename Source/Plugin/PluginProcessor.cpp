@@ -95,6 +95,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout SingerLoopProcessor::createL
                                                         StringArray { "Toggle", "Momentary" }, 0));
     for (int i = 0; i < sl::kNumCommands; ++i)
         layout.add (std::make_unique<AudioParameterBool> (ParameterID { sl::ids::triggers[i], 1 }, sl::ids::triggerNames[i], false));
+    // Al final y con versión 2: así no se mueve la posición de los parámetros que ya usan los proyectos guardados
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { sl::ids::input, 2 }, "Volumen de entrada",
+                                                       NormalisableRange<float> (-60.0f, 12.0f, 0.1f), 0.0f,
+                                                       AudioParameterFloatAttributes().withLabel ("dB")));
     return layout;
 }
 
@@ -111,6 +115,7 @@ SingerLoopProcessor::SingerLoopProcessor()
     pStopMode = apvts.getRawParameterValue (sl::ids::stopMode);
     pTone = apvts.getRawParameterValue (sl::ids::tone);
     pVolume = apvts.getRawParameterValue (sl::ids::volume);
+    pInput = apvts.getRawParameterValue (sl::ids::input);
     pTrigMode = apvts.getRawParameterValue (sl::ids::trigMode);
     for (int i = 0; i < sl::kNumCommands; ++i)
     {
@@ -197,6 +202,7 @@ void SingerLoopProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
     p.stopToMain = pStopMode->load() >= 0.5f;
     p.tone = pTone->load() >= 0.5f;
     p.volumeDb = pVolume->load();
+    p.inputDb = pInput->load();
 
     sl::Command cmds[32];
     int nc = 0;

@@ -340,7 +340,7 @@ public:
         g.setFont (Theme::font (12.5f));
         g.drawText (u8 ("Último MIDI:  ") + proc_.lastMidiText(), b.getX() + 18, y, 300, 20, juce::Justification::centredLeft);
         g.drawText (u8 ("Botones mapeados en el DAW"), b.getX() + 18, y + 26, 200, 26, juce::Justification::centredLeft);
-        g.drawFittedText (u8 ("Ableton Live no manda MIDI a los efectos de audio: allí usa Configure y Ctrl/Cmd+M sobre los botones del plugin."),
+        g.drawFittedText (u8 ("En Ableton Live: crea una pista MIDI, ármala y pon MIDI To en la pista de Singer Loop. Después, Aprender."),
                           b.getX() + 18, y + 58, 372, 40, juce::Justification::centredLeft, 2, 1.0f);
     }
 

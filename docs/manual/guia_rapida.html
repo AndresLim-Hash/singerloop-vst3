@@ -7,7 +7,7 @@
   <img class="icono" src="../../Assets/icono_1024.png" alt="">
   <p class="bajada">Del proyecto a los auriculares del cantante en cinco minutos: montar la pista, grabar un loop y cambiar entre tres.</p>
   <img class="captura" src="capturas/sonando.png" alt="La ventana de Singer Loop con tres loops">
-  <div class="pie"><span>Versión 1.1</span><span>Para la referencia completa: Singer Loop — Guía completa</span></div>
+  <div class="pie"><span>Versión 1.2</span><span>Para la referencia completa: Singer Loop — Guía completa</span></div>
 </section>
 <nav class="indice"><h2 id="indice">Contenido</h2><ol><!--INDICE--></ol>
 <h3>Para qué sirve</h3>
@@ -58,6 +58,7 @@ El botón <kbd>?</kbd> lo repite cuando quieras, y el <kbd>?</kbd> de cada panel
 <h2 class="cap sigue" id="ayuda"><span class="n">4</span>Si algo no va</h2>
 <table><thead><tr><th>Qué pasa</th><th>Qué mirar</th></tr></thead><tbody>
 <tr><td class="m">ENTRADA no se mueve</td><td>Audio From en Main (no en Resampling), Monitor en In y el proyecto sonando.</td></tr>
+<tr><td class="m">ENTRADA llega al rojo o va muy baja</td><td>Ajusta la perilla <span class="ctl">Entrada</span> antes de grabar. Los loops ya grabados no cambian.</td></tr>
 <tr><td class="m">El cantante no oye nada</td><td>Audio To debe ser su salida. Compruébalo con TONO. Tras STOP, mira AL PARAR.</td></tr>
 <tr><td class="m">AVISO:TOMA-SIN-AUDIO</td><td>Has grabado silencio: revisa la entrada de la pista.</td></tr>
 <tr><td class="m">ACTIVE-SLOT</td><td>Ibas a grabar encima del loop que suena. Elige otro REC SLOT o páralo.</td></tr>
@@ -65,6 +66,6 @@ El botón <kbd>?</kbd> lo repite cuando quieras, y el <kbd>?</kbd> de cada panel
 <tr><td class="m">El loop va a otro tempo</td><td>Lo grabaste a otro tempo. Enciende TIME STRETCH.</td></tr>
 <tr><td class="m">No aparece en el DAW</td><td>Vuelve a escanear los plugins. Es un efecto de audio, no un instrumento.</td></tr>
 </tbody></table>
-<div class="caja consejo"><span class="et">Con un pad o un pedal</span><p>En Ableton Live: <span class="ctl">Configure</span> en la cabecera del plugin, toca el botón que quieras,
-<kbd>Ctrl</kbd>+<kbd>M</kbd> y toca tu pad. En los DAW que mandan MIDI a los efectos, usa el botón <span class="ctl">MIDI</span> del plugin.</p></div>
+<div class="caja consejo"><span class="et">Con un pad o un pedal</span><p>En Ableton Live: crea una pista MIDI, ármala y pon <span class="ctl">MIDI To</span> en la pista de Singer Loop.
+Después, en el plugin: botón <span class="ctl">MIDI</span>, <span class="ctl">Aprender</span> y toca tu pad.</p></div>
 </body></html>

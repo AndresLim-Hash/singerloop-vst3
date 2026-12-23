@@ -523,6 +523,38 @@ static void test_volume()
     CHECK (std::fabs (b.outL.back() - 0.25f) < 1e-5f);
 }
 
+static void test_input_gain()
+{
+    std::printf ("[16b] volumen de entrada: cambia lo que se graba, el medidor y la mezcla, no los loops ya grabados\n");
+    {
+        Bench b (48000.0);                                              // a 0 dB, ni un bit distinto
+        b.input = [] (int64_t n) { return 0.3f * std::sin ((float) (n % 480) * 0.0130899694f); };
+        b.run (4800);
+        bool same = true;
+        for (size_t i = 0; i < b.outL.size(); ++i) same = same && b.outL[i] == b.input ((int64_t) i);
+        CHECK (same);
+    }
+    Bench b (48000.0);
+    b.params.bars = 1;
+    b.params.inputDb = 6.0f;
+    b.input = [] (int64_t) { return 0.25f; };
+    b.run (4800);
+    CHECK (std::fabs (b.outL.back() - 0.25f * 1.9952623f) < 1e-4f);     // la mezcla que pasa
+    b.cmd (Command::Capture);
+    b.run (96000 * 2 + 100);
+    std::vector<float> L, R; SlotMeta meta;
+    CHECK (b.eng.exportSlot (0, L, R, meta));
+    CHECK (! L.empty() && std::fabs (L[L.size() / 2] - 0.25f * 1.9952623f) < 1e-4f);
+    CHECK (! R.empty() && std::fabs (R[R.size() / 2] + 0.25f * 1.9952623f) < 1e-4f);    // el banco manda el derecho invertido
+    b.params.inputDb = -60.0f;                                          // entrada muda: el loop grabado sigue igual
+    b.run (48000);
+    CHECK_MSG (std::fabs (b.outL.back() - 0.25f * 1.9952623f) < 1e-3f, "loop %f", b.outL.back());
+    b.params.stopToMain = true;
+    b.cmd (Command::PlayStop);
+    b.run (48000 * 3);
+    CHECK (std::fabs (b.outL.back()) < 1e-7f);
+}
+
 // Estima la frecuencia por cruces por cero ascendentes
 static double estimateFreq (const std::vector<float>& v, size_t a, size_t b, double sr)
 {
@@ -910,6 +942,7 @@ int main()
     test_silent_take_warning();
     test_tone_is_recorded();
     test_volume();
+    test_input_gain();
     test_time_stretch();
     test_stretch_off_keeps_original_speed();
     test_state_roundtrip_and_resample();

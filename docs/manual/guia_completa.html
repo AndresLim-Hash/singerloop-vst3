@@ -7,7 +7,7 @@
   <img class="icono" src="../../Assets/icono_1024.png" alt="">
   <p class="bajada">Todo Singer Loop: montaje, cada control, control por MIDI, guardado, mensajes de STATUS y datos técnicos.</p>
   <img class="captura" src="capturas/sonando.png" alt="La ventana de Singer Loop">
-  <div class="pie"><span>Versión 1.1</span><span>¿Tienes prisa? Singer Loop — Guía rápida</span></div>
+  <div class="pie"><span>Versión 1.2</span><span>¿Tienes prisa? Singer Loop — Guía rápida</span></div>
 </section>
 <nav class="indice"><h2 id="indice">Contenido</h2><ol><!--INDICE--></ol></nav>
 
@@ -32,7 +32,7 @@ un compás y dura un número exacto de compases, así que el loop empalma solo. 
 
 <h2 class="cap" id="instalar"><span class="n">2</span>Instalar y actualizar</h2>
 <h3>Windows 10 y 11 (64 bits)</h3>
-<ol class="pasos"><li>Cierra tu DAW.</li><li>Abre <strong>Instalar Singer Loop 1.1.1.exe</strong> y elige qué instalar: VST3, CLAP y manuales.</li>
+<ol class="pasos"><li>Cierra tu DAW.</li><li>Abre <strong>Instalar Singer Loop 1.2.0.exe</strong> y elige qué instalar: VST3, CLAP y manuales.</li>
 <li>Abre el DAW y vuelve a escanear los plugins si no aparece.</li></ol>
 <table><thead><tr><th>Qué</th><th>Dónde queda</th></tr></thead><tbody>
 <tr><td class="m">VST3</td><td>C:\Program Files\Common Files\VST3\Blackpanda</td></tr>
@@ -66,13 +66,13 @@ un compás y dura un número exacto de compases, así que el loop empalma solo. 
 
 <h2 class="cap" id="ventana"><span class="n">4</span>La ventana</h2>
 <figure class="anotada compacta"><img src="capturas/en_cola.png" alt="La ventana con un cambio en cola">
-<!--MARCAS midi:1 help:2 inMeter:3 status:4 slot0:5 wave0:6 bars:7 recslot:8 capture:9 playstop:10 nextbar:11 stopmode:12 autofade:13 stretch:14 volume:15 tone:16-->
+<!--MARCAS midi:1 help:2 inMeter:3 status:4 slot0:5 wave0:6 bars:7 recslot:8 capture:9 playstop:10 nextbar:11 stopmode:12 autofade:13 stretch:14 input:15 volume:16 tone:17-->
 <figcaption>El loop A suena y otro espera en cola: su botón y NEXT BAR parpadean.</figcaption></figure>
 <ul class="leyenda">
 <li><b class="k">1</b>Panel MIDI</li><li><b class="k">2</b>Ayuda, tour y manuales</li><li><b class="k">3</b>Medidores de entrada y salida</li><li><b class="k">4</b>STATUS y su explicación</li>
 <li><b class="k">5</b>Botones A, B y C</li><li><b class="k">6</b>Onda, compases y cursor</li><li><b class="k">7</b>LOOP LENGTH</li><li><b class="k">8</b>REC SLOT</li>
 <li><b class="k">9</b>CAPTURE</li><li><b class="k">10</b>PLAY / STOP</li><li><b class="k">11</b>NEXT BAR</li><li><b class="k">12</b>AL PARAR</li>
-<li><b class="k">13</b>AUTO FADE</li><li><b class="k">14</b>TIME STRETCH</li><li><b class="k">15</b>Volumen</li><li><b class="k">16</b>TONO</li></ul>
+<li><b class="k">13</b>AUTO FADE</li><li><b class="k">14</b>TIME STRETCH</li><li><b class="k">15</b>Volumen de entrada</li><li><b class="k">16</b>Volumen de salida</li><li><b class="k">17</b>TONO</li></ul>
 <p>Arrastra la esquina inferior derecha para cambiar el tamaño, del 60 al 200 %. Se guarda con el proyecto.</p>
 <h3>Lo que dicen los colores</h3>
 <table><thead><tr><th>Ves</th><th>Significa</th></tr></thead><tbody>
@@ -117,12 +117,13 @@ un compás y dura un número exacto de compases, así que el loop empalma solo. 
 <ul><li>Funciona entre ×0.25 y ×4. Cuanto más cerca de ×1, mejor suena; los cambios grandes ablandan los golpes.</li>
 <li>Si el tempo no ha cambiado, el audio pasa intacto.</li></ul>
 
-<h2 class="cap" id="salida"><span class="n">8</span>Salida y medidores</h2>
+<h2 class="cap" id="salida"><span class="n">8</span>Niveles y medidores</h2>
 <table class="ref"><tbody>
-<tr><td>Volumen</td><td>De −60 a +6 dB, sobre todo lo que sale: mezcla y loops. No cambia lo que se graba. Al mínimo es silencio total. Doble clic: 0 dB.</td></tr>
+<tr><td>Entrada</td><td>De −60 a +12 dB, sobre lo que llega a la pista. <strong>Cambia lo que se graba</strong> y la mezcla que pasa, pero no los loops ya grabados. Doble clic: 0 dB.</td></tr>
+<tr><td>Salida</td><td>De −60 a +6 dB, sobre todo lo que sale: mezcla y loops. No cambia lo que se graba. Al mínimo es silencio total. Doble clic: 0 dB.</td></tr>
 <tr><td>TONO</td><td>Un seno de 220 Hz a −14 dB para probar. Se suma a la entrada, así que <strong>también se graba</strong>. Siempre está apagado al abrir un proyecto.</td></tr>
-<tr><td>ENTRADA</td><td>Lo que llega a la pista. Amarillo desde −6 dB; rojo al llegar a 0.</td></tr>
-<tr><td>SALIDA</td><td>Lo que oye el cantante.</td></tr>
+<tr><td>Medidor ENTRADA</td><td>Lo que llega a la pista, ya con el volumen de entrada. Amarillo desde −6 dB; rojo al llegar a 0.</td></tr>
+<tr><td>Medidor SALIDA</td><td>Lo que oye el cantante.</td></tr>
 <tr><td>TEMPO</td><td>El del DAW. En naranja, el DAW no lo da y se usan 120 BPM.</td></tr>
 </tbody></table>
 <div class="caja atencion"><span class="et">Cuida los oídos</span><p>Antes de que el cantante se ponga los auriculares, baja el volumen y súbelo poco a poco.</p></div>
@@ -136,13 +137,15 @@ un compás y dura un número exacto de compases, así que el loop empalma solo. 
 
 <h2 class="cap" id="midi"><span class="n">10</span>Teclas, pads y pedales</h2>
 <p class="entradilla">Las seis órdenes, CAPTURE, PLAY / STOP, SLOT A, B, C y NEXT BAR, son parámetros del plugin. Hay dos caminos.</p>
-<h3>Mapear desde el DAW</h3>
-<p>Es el camino en Ableton Live, que no manda MIDI a los efectos de audio.</p>
-<ol class="pasos"><li>Pulsa <span class="ctl">Configure</span> en la cabecera del plugin en Live.</li><li>Toca en la ventana del plugin el botón que quieras. <span class="res">Aparece en el panel de Live.</span></li>
-<li>Cierra Configure, pulsa <kbd>Ctrl</kbd>+<kbd>M</kbd> (<kbd>Cmd</kbd>+<kbd>M</kbd> en Mac), haz clic en ese parámetro y toca tu pad.</li></ol>
 <h3>Aprender dentro del plugin</h3>
-<figure class="media"><img src="capturas/midi.png" alt="El panel MIDI"><figcaption>PLAY / STOP asignado a la nota 60 (C3).</figcaption></figure>
-<p>En los DAW que mandan MIDI a los efectos, como REAPER, pulsa <span class="ctl">MIDI</span>, luego <span class="ctl">Aprender</span> y toca la nota, el pad o el CC. <strong>Último MIDI</strong> te dice si está llegando algo. La misma tecla no puede dar dos órdenes, y no repite antes de 150 ms.</p>
+<figure class="media"><img src="capturas/midi.png" alt="El panel MIDI" style="width:62%"><figcaption>PLAY / STOP asignado a la nota 60 (C3).</figcaption></figure>
+<p>Pulsa <span class="ctl">MIDI</span>, luego <span class="ctl">Aprender</span> y toca la nota, el pad o el CC. <strong>Último MIDI</strong> te dice si está llegando algo. La misma tecla no puede dar dos órdenes, y no repite antes de 150 ms.</p>
+<p>En Ableton Live, el MIDI llega desde una pista MIDI aparte:</p>
+<ol class="pasos"><li>Crea una pista MIDI y ármala. <span class="res">Recibe tu teclado o tu pad.</span></li>
+<li>Pon <span class="ctl">MIDI To</span> en la pista de Singer Loop. <span class="res">Debajo aparece «1-Singer Loop».</span></li>
+<li>En el plugin, <span class="ctl">MIDI</span> y <span class="ctl">Aprender</span>.</li></ol>
+<h3>Mapear desde el DAW</h3>
+<p>En Live, despliega el plugin con el triángulo de su cabecera, pulsa <kbd>Ctrl</kbd>+<kbd>M</kbd> (<kbd>Cmd</kbd>+<kbd>M</kbd> en Mac), haz clic en el parámetro y toca tu pad. Con <kbd>Ctrl</kbd>+<kbd>K</kbd> le asignas una tecla del ordenador.</p>
 <h3>Toggle o Momentary</h3>
 <table><thead><tr><th>Modo</th><th>Cuenta una pulsación cuando…</th><th>Para</th></tr></thead><tbody>
 <tr><td class="m">Toggle</td><td>el valor cambia, suba o baje</td><td>Teclas y pads mapeados en Live</td></tr><tr><td class="m">Momentary</td><td>el valor sube de 0 a 1</td><td>Pedales que mandan 127 al pisar y 0 al soltar</td></tr></tbody></table>

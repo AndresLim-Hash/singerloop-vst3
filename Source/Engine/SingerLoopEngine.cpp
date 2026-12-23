@@ -73,6 +73,7 @@ Engine::Engine()
     dry_.snap (1.0f);
     loop_.snap (0.0f);
     vol_.snap (1.0f);
+    inGain_.snap (1.0f);
     toneGain_.snap (0.0f);
     setStatus (StatusCode::Ready);
 }
@@ -923,6 +924,12 @@ void Engine::processBlock (const float* inL, const float* inR, float* outL, floa
         const float g = (params_.volumeDb > -59.9f) ? std::pow (10.0f, params_.volumeDb / 20.0f) : 0.0f;
         vol_.set (g, volMs_);
     }
+    if (params_.inputDb != lastInDb_)
+    {
+        lastInDb_ = params_.inputDb;
+        const float g = (params_.inputDb > -59.9f) ? std::pow (10.0f, params_.inputDb / 20.0f) : 0.0f;
+        inGain_.set (g, volMs_);
+    }
     if (params_.tone != lastTone_)
     {
         lastTone_ = params_.tone;
@@ -966,7 +973,8 @@ void Engine::processBlock (const float* inL, const float* inR, float* outL, floa
 
     for (int i = 0; i < n; ++i)
     {
-        const float rawL = inL[i], rawR = inR[i];
+        const float ig = inGain_.next();
+        const float rawL = inL[i] * ig, rawR = inR[i] * ig;             // volumen de entrada: antes que nada
 
         if (waitArmed_)
         {
