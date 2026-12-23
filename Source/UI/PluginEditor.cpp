@@ -420,7 +420,7 @@ private:
 
     static Guide::Step dawStep()
     {
-        return { u8 ("Dónde se pone"), u8 ("En una pista de audio propia. En Ableton Live: Audio From = Resampling, Monitor = In y Audio To = la salida de los auriculares del cantante. "
+        return { u8 ("Dónde se pone"), u8 ("En una pista de audio propia. En Ableton Live: Audio From = Main, Monitor = In y Audio To = la salida de los auriculares del cantante. "
                  "No la mandes al Main: el plugin se grabaría a sí mismo."), {}, {}, {}, {} };
     }
 
@@ -456,7 +456,7 @@ private:
 
     void trigger (BigButton& b, int command)
     {
-        b.onStateChange = [this, &b, command] { proc.pressTrigger (command, b.isDown()); };
+        b.onPress = [this, command] (bool down) { proc.pressTrigger (command, down); };
     }
 
     std::function<R()> fixed (R r) { return [r] { return r; }; }

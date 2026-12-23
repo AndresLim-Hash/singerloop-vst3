@@ -32,7 +32,7 @@ un compás y dura un número exacto de compases, así que el loop empalma solo. 
 
 <h2 class="cap" id="instalar"><span class="n">2</span>Instalar y actualizar</h2>
 <h3>Windows 10 y 11 (64 bits)</h3>
-<ol class="pasos"><li>Cierra tu DAW.</li><li>Abre <strong>Instalar Singer Loop 1.1.0.exe</strong> y elige qué instalar: VST3, CLAP y manuales.</li>
+<ol class="pasos"><li>Cierra tu DAW.</li><li>Abre <strong>Instalar Singer Loop 1.1.1.exe</strong> y elige qué instalar: VST3, CLAP y manuales.</li>
 <li>Abre el DAW y vuelve a escanear los plugins si no aparece.</li></ol>
 <table><thead><tr><th>Qué</th><th>Dónde queda</th></tr></thead><tbody>
 <tr><td class="m">VST3</td><td>C:\Program Files\Common Files\VST3\Blackpanda</td></tr>
@@ -54,7 +54,7 @@ un compás y dura un número exacto de compases, así que el loop empalma solo. 
 <div class="caja atencion"><span class="et">La regla de oro</span><p>La salida de esa pista nunca vuelve a la mezcla que está grabando. Si vuelve, el plugin se graba a sí mismo y se realimenta.</p></div>
 <h3>Ableton Live</h3>
 <ol class="pasos"><li>Crea una pista de audio y pon en ella Singer Loop.</li>
-<li><span class="ctl">Audio From: Resampling</span>. <span class="res">Recibe exactamente lo que suena en el Main.</span></li>
+<li><span class="ctl">Audio From: Main</span>. <span class="res">Recibe lo que suena en el Main. Resampling no sirve: Live no pasa esa señal por los efectos de la pista.</span></li>
 <li><span class="ctl">Monitor: In</span>. <span class="res">Si no llega señal, arma también la pista.</span></li>
 <li><span class="ctl">Audio To: Ext. Out</span> y la salida de los auriculares. <span class="res">Si no aparece, actívala en Preferencias › Audio › Output Config.</span></li></ol>
 <h3>Otros DAW</h3>
@@ -163,11 +163,12 @@ un compás y dura un número exacto de compases, así que el loop empalma solo. 
 <h2 class="cap" id="problemas"><span class="n">12</span>Solución de problemas</h2>
 <table class="ref"><tbody>
 <tr><td>No aparece en el DAW</td><td>Ciérralo, vuelve a abrirlo y escanea los plugins. Es un efecto de audio: no sale entre los instrumentos.</td></tr>
-<tr><td>ENTRADA no se mueve</td><td>En Live: Audio From en Resampling, Monitor en In. Prueba a armar la pista.</td></tr>
+<tr><td>ENTRADA no se mueve</td><td>En Live: Audio From en Main (no en Resampling) y Monitor en In.</td></tr>
 <tr><td>Se acopla o va creciendo</td><td>La salida de la pista vuelve a la mezcla. Mándala solo a los auriculares.</td></tr>
 <tr><td>El cantante oye la mezcla y el loop a la vez</td><td>La mezcla le llega por otro camino, por ejemplo la monitorización directa de la interfaz de audio.</td></tr>
 <tr><td>Un clic en cada vuelta</td><td>Enciende AUTO FADE.</td></tr>
 <tr><td>El loop no encaja con el proyecto</td><td>El loop va por libre a propósito. Para alinearlo, STOP y PLAY con el DAW en marcha: entra en el próximo compás.</td></tr>
+<tr><td>El texto se ve borroso en Live</td><td>Clic derecho en el título del plugin, en la cadena de efectos, y desactiva <em>Ventana Auto-Scale del Plug-In</em>. Quítalo y vuelve a cargarlo.</td></tr>
 <tr><td>El tour se abre solo</td><td>Marca «No volver a abrir este tour solo» en el propio tour.</td></tr>
 </tbody></table>
 

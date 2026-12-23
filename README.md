@@ -1,4 +1,4 @@
-# Singer Loop 1.1.0
+# Singer Loop 1.1.1
 
 Efecto de audio que graba compases del proyecto en tres huecos (A, B y C) y los reproduce en bucle para el cantante, con independencia del transporte del DAW. Formatos: **VST3** y **CLAP** en Windows; **VST3**, **CLAP** y **AU** en macOS.
 

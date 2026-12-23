@@ -90,6 +90,27 @@ static void checkGuide (SingerLoopEditor& e, const juce::String& what)
     }
 }
 
+static juce::Component* byId (juce::Component& c, const juce::String& id)
+{
+    if (c.getComponentID() == id) return &c;
+    for (auto* k : c.getChildren()) if (auto* f = byId (*k, id)) return f;
+    return nullptr;
+}
+
+// Un toque de ratón de verdad, más corto que un repintado (trackpad, pantalla táctil). JUCE vuelve entonces a "pulsar" el botón
+// un momento para que se vea: la orden tiene que salir una sola vez.
+static void tap (SingerLoopEditor& e, const juce::String& id)
+{
+    auto* c = byId (e, id);
+    CHECK (c != nullptr);
+    if (c == nullptr) return;
+    const auto at = c->getLocalBounds().getCentre().toFloat();
+    const auto now = juce::Time::getCurrentTime();
+    auto event = [&] (int mods) { return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys (mods), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, c, c, now, at, now, 1, false); };
+    c->mouseDown (event (juce::ModifierKeys::leftButtonModifier));
+    c->mouseUp (event (juce::ModifierKeys::leftButtonModifier));
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
@@ -144,6 +165,22 @@ int main (int argc, char** argv)
     r.p.pressTrigger ((int) sl::Command::PlayStop, true); r.run (0.05); r.p.pressTrigger ((int) sl::Command::PlayStop, false); r.run (0.3);
     CHECK (r.status() == "LOOPING-B");
     r.set (sl::ids::trigMode, 0); r.run (0.2);
+
+    // los mismos botones, tocados con el ratón, en los dos modos
+    for (int mode = 0; mode < 2; ++mode)
+    {
+        r.set (sl::ids::trigMode, (float) mode); r.run (0.3);
+        auto e = open (r);
+        for (int k = 0; k < 3; ++k)
+        {
+            tap (*e, "playstop"); r.run (0.3); CHECK (r.status() == "STOPPED-B");
+            tap (*e, "playstop"); r.run (0.3); CHECK (r.status() == "LOOPING-B");
+        }
+        tap (*e, "slot0"); r.run (0.05); CHECK (r.status() == "SWITCH-QUEUED");
+        tap (*e, "slot1"); r.run (0.3); CHECK (r.status() == "QUEUE-CLEARED");
+        tap (*e, "playstop"); r.run (0.3); tap (*e, "playstop"); r.run (0.3); CHECK (r.status() == "LOOPING-B");
+    }
+    r.set (sl::ids::trigMode, 0); r.run (0.3);
 
     // aprender una nota y usarla
     r.p.startMidiLearn ((int) sl::Command::PlayStop);

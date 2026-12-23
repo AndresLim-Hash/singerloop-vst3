@@ -28,6 +28,19 @@ public:
     }
     void setFontSize (float size) { size_ = size; }
 
+    // true al pulsar y false al soltar, una vez por pulsación. No sirve onStateChange: con un toque más corto que un repintado,
+    // JUCE vuelve a poner el botón en "pulsado" para que se vea, y la orden saldría dos veces (en Toggle, 0-1-0: ninguna).
+    std::function<void (bool)> onPress;
+
+    void mouseDown (const juce::MouseEvent& e) override { juce::Button::mouseDown (e); press (isEnabled()); }
+    void mouseUp (const juce::MouseEvent& e) override { juce::Button::mouseUp (e); press (false); }
+    void clicked() override                                 // sin ratón: lector de pantalla
+    {
+        if (pressed_) return;
+        press (true);
+        press (false);
+    }
+
     void paintButton (juce::Graphics& g, bool over, bool down) override
     {
         const auto r = getLocalBounds().toFloat().reduced (0.5f);
@@ -44,6 +57,14 @@ public:
     }
 
 private:
+    void press (bool down)
+    {
+        if (down == pressed_) return;
+        pressed_ = down;
+        if (onPress) onPress (down);
+    }
+
+    bool pressed_ = false;
     juce::String text_;
     juce::Colour colour_ = Theme::accent;
     Mode mode_ = off;
