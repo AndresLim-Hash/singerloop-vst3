@@ -108,6 +108,7 @@ void Engine::allocateSlots (double newSr)
         s.data[1] = std::move (nr);
         s.capacity = newCap;
         s.frames = newFrames;
+        s.gen.fetch_add ((s.gen.load() & 1u) != 0u ? 1u : 2u);           // otro contenido (y par: nadie lo está escribiendo)
         s.state.store (newFrames > 0 ? Ready : Empty);
         if (newFrames <= 0)
         {
@@ -259,6 +260,8 @@ Snapshot Engine::getSnapshot()
         const bool ready = slots_[i].state.load (std::memory_order_acquire) == Ready;
         s.hasLoop[i] = ready;
         s.bars[i] = ready ? slots_[i].bars : 0;
+        s.seconds[i] = ready && sr_ > 0.0 ? (float) ((double) slots_[i].frames / sr_) : 0.0f;
+        s.tempo[i] = ready ? (float) slots_[i].tempo : 0.0f;
         s.phase[i] = uiPhase_[i].load (std::memory_order_relaxed);
     }
     for (int c = 0; c < 2; ++c)
@@ -463,6 +466,24 @@ bool Engine::scheduleBarWait (bool countIn)
     waitFrames_ = (int64_t) std::llround (frames);
     waitArmed_ = true;
     return true;
+}
+
+// Mientras se espera al compás, el tempo puede cambiar, el transport puede arrancar o el usuario puede saltar a otro
+// punto: la espera se recoloca sobre el compás real del host. Con el tempo fijo no toca nada (la cuenta ya es exacta).
+void Engine::resyncBarWait()
+{
+    if (! waitArmed_ || ! host_.playing || ! host_.haveBarPos) return;
+    const double bb = barBeats();
+    const double framesPerBeat = 60.0 / tempo() * sr_;
+    const double barFrames = bb * framesPerBeat;
+    const double toBar = clampd (bb - host_.beatsIntoBar, 0.0, bb) * framesPerBeat;
+    double delta = std::fmod ((double) waitFrames_ - toBar, barFrames);  // cuánto se aparta la espera de una línea de compás
+    if (delta > barFrames * 0.5) delta -= barFrames;
+    if (delta < -barFrames * 0.5) delta += barFrames;
+    if (std::fabs (delta) <= 0.001 * sr_) return;
+    double frames = (double) waitFrames_ - delta;
+    if (frames < 0.0) frames += barFrames;
+    waitFrames_ = (int64_t) std::llround (frames);
 }
 
 void Engine::onBarEvent()
@@ -923,6 +944,8 @@ void Engine::processBlock (const float* inL, const float* inR, float* outL, floa
             if (mask != 0) setStatus (StatusCode::Restored, 0, mask);
         }
     }
+
+    resyncBarWait();
 
     // Órdenes: primero las de la interfaz, luego las del hilo de audio (MIDI / parámetros)
     {

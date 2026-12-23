@@ -1,9 +1,0 @@
-﻿SINGER LOOP — AVISO Y CONDICIONES DE USO
-
-Singer Loop © Blackpanda. Todos los derechos reservados.
-
-Singer Loop es un plugin de audio (VST3) que graba y reproduce loops sincronizados con el tempo de tu DAW. Se instala en la carpeta estándar de plugins VST3 del sistema y se puede desinstalar en cualquier momento.
-
-El software se entrega "tal cual", sin garantía de ningún tipo, en la medida que permita la ley. Antes de usarlo en directo o en una sesión importante, pruébalo con tu equipo y haz copias de seguridad de tus proyectos.
-
-VST es una marca registrada de Steinberg Media Technologies GmbH.

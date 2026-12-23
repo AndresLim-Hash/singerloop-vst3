@@ -830,6 +830,68 @@ static void test_concurrent_state_access()
     std::printf ("      (exportaciones: %d, cargas: %d)\n", exported.load(), loaded.load());
 }
 
+// Primera muestra grabada en el slot A y su índice absoluto (la entrada es una rampa de 90000 muestras).
+static void checkStartsAt (Bench& b, int64_t expected, int line)
+{
+    std::vector<float> L, R; SlotMeta m;
+    const bool ok = b.eng.exportSlot (0, L, R, m);
+    ++g_checks;
+    if (! ok) { ++g_failed; std::printf ("  FALLO línea %d: no hay toma\n", line); return; }
+    const int64_t got = (int64_t) std::llround ((double) L[0] * 100000.0) - 1, want = expected % 90000;
+    ++g_checks;
+    if (std::llabs (got - want) > 2) { ++g_failed; std::printf ("  FALLO línea %d: la toma empieza en %lld, esperado %lld\n", line, (long long) got, (long long) want); }
+}
+
+static void test_wait_follows_host()
+{
+    std::printf ("[24] el pre-roll sigue al host: arranque del transport, cambio de tempo y salto\n");
+    {   // transport parado: empieza la cuenta; a los 0,5 s el usuario pulsa PLAY desde el compás 1
+        Bench b (48000.0);
+        b.host.playing = false;
+        b.cmd (Command::Capture);
+        b.run (24000, 240);
+        b.host.playing = true;
+        b.transportStartBeat = -(double) b.pos / 48000.0 * 2.0;     // compás 1 justo ahora
+        const int64_t t0 = b.pos;
+        b.run (96000 * 3, 240);
+        checkStartsAt (b, t0 + 96000, __LINE__);
+    }
+    {   // el tempo pasa de 120 a 60 en mitad de la espera (posición de compás continua)
+        Bench b (48000.0);
+        b.cmd (Command::Capture);
+        b.run (48000, 240);                                          // 2 negras dentro del compás
+        b.bpm = 60.0;
+        b.transportStartBeat = 2.0 - 48000.0 / 48000.0 * 1.0;        // siguen siendo 2 negras
+        b.run (96000 + 192000 + 4800, 240);                          // faltan 2 negras a 60 = 96000
+        checkStartsAt (b, 48000 + 96000, __LINE__);
+    }
+    {   // salto de una negra hacia delante durante la espera
+        Bench b (48000.0);
+        b.cmd (Command::Capture);
+        b.run (24000, 240);                                          // negra 1
+        b.transportStartBeat = 1.0;                                  // ahora, negra 2
+        b.run (96000 * 2, 240);
+        checkStartsAt (b, 24000 + 48000, __LINE__);
+    }
+}
+
+static void test_192k_long_loop()
+{
+    std::printf ("[25] un loop de 100 s sobrevive a abrir el proyecto a 192 kHz\n");
+    const int64_t n = (int64_t) (100.0 * 44100.0);
+    std::vector<float> L ((size_t) n, 0.25f), R ((size_t) n, -0.25f);
+    SlotMeta m; m.bars = 32; m.beats = 128; m.tempo = 76.8; m.sampleRate = 44100.0; m.frames = n;
+    Engine e;
+    e.prepare (192000.0, 512);
+    CHECK (e.loadSlot (0, L.data(), R.data(), m));
+    const uint32_t v = e.slotVersion (0);
+    e.prepare (48000.0, 512);
+    CHECK (e.slotVersion (0) != v && (e.slotVersion (0) & 1u) == 0u);
+    std::vector<float> l2, r2; SlotMeta m2;
+    CHECK (e.exportSlot (0, l2, r2, m2));
+    CHECK (m2.frames == 4800000);
+}
+
 int main()
 {
     test_capture_aligned_to_bar();
@@ -855,6 +917,8 @@ int main()
     test_meter_and_wave_during_capture();
     test_fuzz_random_use();
     test_concurrent_state_access();
+    test_wait_follows_host();
+    test_192k_long_loop();
 
     std::printf ("\n%d comprobaciones, %d fallos\n", g_checks, g_failed);
     return g_failed == 0 ? 0 : 1;

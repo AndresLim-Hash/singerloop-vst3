@@ -1,0 +1,46 @@
+# Compila Singer Loop para macOS (universal, VST3 + AU + CLAP) con build_mac.sh, lo instala como un usuario, lo comprueba
+# y publica el .dmg y el .pkg como Release del repositorio (la cuota de Artifacts de la cuenta suele estar llena).
+name: macOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compilar, probar y empaquetar
+        run: bash build_mac.sh
+
+      - name: Instalar desde el .dmg como un usuario y comprobar
+        run: |
+          set -euo pipefail
+          hdiutil attach -nobrowse -mountpoint /tmp/sldmg dist/SingerLoop-*-macOS.dmg
+          sudo installer -pkg "/tmp/sldmg/Instalar Singer Loop.pkg" -target /
+          hdiutil detach /tmp/sldmg
+          P=/Library/Audio/Plug-Ins
+          ls -R "/Applications/Blackpanda/Singer Loop"
+          for b in "$P/VST3/Blackpanda/Singer Loop.vst3" "$P/Components/Singer Loop.component" "$P/CLAP/Blackpanda/Singer Loop.clap"; do
+            codesign --verify --deep --strict "$b"
+            lipo -info "$b/Contents/MacOS/Singer Loop"
+          done
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          sleep 2
+          auval -v aufx Sglp Bpnd | tail -3
+
+      - name: Publicar como Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(sed -n 's/^project(SingerLoop VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          gh release create "mac-$VERSION-${GITHUB_SHA::7}" dist/SingerLoop-*-macOS.dmg dist/SingerLoop-*-macOS.pkg \
+             --target "$GITHUB_SHA" --prerelease --title "Singer Loop $VERSION para macOS (${GITHUB_SHA::7})" \
+             --notes "Instalador universal (Apple Silicon + Intel, macOS 11+): VST3, AU y CLAP. Sin firmar por Apple."

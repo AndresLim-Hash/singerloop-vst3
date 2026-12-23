@@ -1,5 +1,5 @@
 #include "PluginProcessor.h"
-#include "PluginEditor.h"
+#include "../UI/PluginEditor.h"
 
 namespace {
 
@@ -7,8 +7,6 @@ constexpr int kBarsChoices[6] = { 1, 2, 4, 8, 16, 32 };
 constexpr int kStateVersion = 1;
 constexpr double kTriggerDebounceSeconds = 0.12;
 constexpr double kMidiDebounceSeconds = 0.15;          // igual que el Singer Loop MIDI: una misma tecla no repite antes de 150 ms
-
-bool isTriggerId (const juce::String& id) { return id.startsWith ("t_"); }
 
 void writeSlot (juce::MemoryOutputStream& out, const sl::SlotMeta& m, const std::vector<float>& L, const std::vector<float>& R)
 {
@@ -43,6 +41,9 @@ bool readSlot (juce::MemoryInputStream& in, sl::SlotMeta& m, std::vector<float>&
     m.frames = in.readInt64();
     const juce::int64 rawSize = in.readInt64();
     const juce::int64 compSize = in.readInt64();
+    // Pase lo que pase con este slot, la lectura sigue donde empieza el siguiente.
+    struct SkipTo { juce::MemoryInputStream& s; juce::int64 end; ~SkipTo() { s.setPosition (end); } }
+        skip { in, in.getPosition() + juce::jlimit<juce::int64> (0, in.getNumBytesRemaining(), compSize) };
     if (m.frames <= 0 || m.frames > 200000000 || m.sampleRate < 8000.0 || m.sampleRate > 400000.0
         || rawSize != m.frames * 2 * (juce::int64) sizeof (float) || compSize <= 0 || compSize > in.getNumBytesRemaining())
         return false;
@@ -202,16 +203,22 @@ void SingerLoopProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
 
     // --- botones mapeados desde el host (o pulsados en la interfaz)
     {
+        const uint32_t restores = restoreCount_.load();
+        if (restores != seenRestore_ || (restores & 1u) != 0u) { seenRestore_ = restores; primed_ = false; }
         const bool momentary = pTrigMode->load() >= 0.5f;
         for (int i = 0; i < sl::kNumCommands; ++i)
         {
             sinceTrig_[i] = std::min<int64_t> (sinceTrig_[i] + n, (int64_t) 1 << 40);
             const float v = pTrig[i]->load();
+            const uint32_t presses = uiPress_[(size_t) i].load();
+            const bool pressed = presses != seenPress_[i];              // un clic más corto que el bloque de audio también cuenta
+            seenPress_[i] = presses;
             if (primed_)
             {
                 bool fire = momentary ? (lastTrig_[i] < 0.5f && v >= 0.5f) : (! juce::approximatelyEqual (v, lastTrig_[i]));
-                if (fire && ! momentary && (double) sinceTrig_[i] < kTriggerDebounceSeconds * sr) fire = false;
-                if (fire && nc < 32) { cmds[nc++] = (sl::Command) i; sinceTrig_[i] = 0; }
+                if (fire && (! momentary || firedByUi_[i]) && (double) sinceTrig_[i] < kTriggerDebounceSeconds * sr) fire = false;
+                if (momentary && pressed) fire = true;
+                if (fire && nc < 32) { cmds[nc++] = (sl::Command) i; sinceTrig_[i] = 0; firedByUi_[i] = pressed; }
             }
             lastTrig_[i] = v;
         }
@@ -270,7 +277,7 @@ void SingerLoopProcessor::pressTrigger (int index, bool down)
     const bool momentary = pTrigMode->load() >= 0.5f;
     if (momentary)
     {
-        if (down) param->beginChangeGesture();
+        if (down) { uiPress_[(size_t) index].fetch_add (1); param->beginChangeGesture(); }
         param->setValueNotifyingHost (down ? 1.0f : 0.0f);
         if (! down) param->endChangeGesture();
     }
@@ -320,13 +327,11 @@ void SingerLoopProcessor::getStateInformation (juce::MemoryBlock& destData)
     out.writeInt (kStateMagic);
     out.writeInt (kStateVersion);
 
-    // ajustes (los botones no se guardan: un set recuperado nunca dispara una captura)
+    // ajustes. Los botones también van, para que el DAW vea los mismos valores; abrir un proyecto nunca los dispara (restoreCount_)
     auto state = apvts.copyState();
+    state.setProperty ("tourShown", tourShown.load(), nullptr);
+    state.setProperty ("editorWidth", editorWidth.load(), nullptr);
     std::unique_ptr<juce::XmlElement> xml (state.createXml());
-    if (xml != nullptr)
-        for (int i = xml->getNumChildElements() - 1; i >= 0; --i)
-            if (auto* c = xml->getChildElement (i))
-                if (isTriggerId (c->getStringAttribute ("id"))) xml->removeChildElement (c, true);
     out.writeString (xml != nullptr ? xml->toString (juce::XmlElement::TextFormat().singleLine()) : juce::String());
 
     for (int i = 0; i < sl::kNumCommands; ++i) out.writeInt (midiMap_[(size_t) i].load());
@@ -334,14 +339,30 @@ void SingerLoopProcessor::getStateInformation (juce::MemoryBlock& destData)
     const auto snap = engine_.getSnapshot();
     out.writeInt (snap.active);
 
+    const juce::ScopedLock saving (saveLock_);
     for (int i = 0; i < sl::kSlots; ++i)
     {
+        auto& saved = saved_[i];
+        const uint32_t version = engine_.slotVersion (i);
+        if (saved.valid && saved.version == version)
+        {
+            out.writeBool (true);
+            out.write (saved.data.getData(), saved.data.getSize());
+            continue;
+        }
+        saved = {};
         std::vector<float> L, R;
         sl::SlotMeta meta;
         if (engine_.exportSlot (i, L, R, meta))
         {
+            {
+                juce::MemoryOutputStream block (saved.data, false);
+                writeSlot (block, meta, L, R);
+            }
             out.writeBool (true);
-            writeSlot (out, meta, L, R);
+            out.write (saved.data.getData(), saved.data.getSize());
+            saved.version = version;
+            saved.valid = engine_.slotVersion (i) == version;           // si se ha regrabado mientras tanto, no vale para la próxima
         }
         else
         {
@@ -368,15 +389,19 @@ void SingerLoopProcessor::setStateInformation (const void* data, int sizeInBytes
     if (in.readInt() != kStateVersion) return;
 
     const juce::String xmlText = in.readString();
+    restoreCount_.fetch_add (1);
     if (auto xml = juce::parseXML (xmlText))
     {
-        for (int i = xml->getNumChildElements() - 1; i >= 0; --i)
-            if (auto* c = xml->getChildElement (i))
-                if (isTriggerId (c->getStringAttribute ("id"))) xml->removeChildElement (c, true);
         if (xml->hasTagName (apvts.state.getType()))
-            apvts.replaceState (juce::ValueTree::fromXml (*xml));
+        {
+            const auto state = juce::ValueTree::fromXml (*xml);
+            tourShown = (bool) state.getProperty ("tourShown", true);   // sin la propiedad: proyecto de la 1.0, ya sabe usarlo
+            editorWidth = (int) state.getProperty ("editorWidth", 0);
+            apvts.replaceState (state);
+        }
     }
     if (auto* tone = apvts.getParameter (sl::ids::tone)) tone->setValueNotifyingHost (0.0f);     // el TONO siempre arranca apagado
+    restoreCount_.fetch_add (1);
 
     for (int i = 0; i < sl::kNumCommands; ++i) midiMap_[(size_t) i].store (in.readInt());
     const int active = in.readInt();
@@ -393,7 +418,6 @@ void SingerLoopProcessor::setStateInformation (const void* data, int sizeInBytes
         pendingActive_ = active;
         havePending_ = true;
     }
-    primed_ = false;
     applyPendingRestore();
 }
 

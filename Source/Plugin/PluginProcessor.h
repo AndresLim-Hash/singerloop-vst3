@@ -2,6 +2,7 @@
 
 #include <array>
 #include <atomic>
+#include <limits>
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include "Parameters.h"
@@ -27,7 +28,8 @@ public:
     bool acceptsMidi() const override;
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return 0.0; }
+    // El loop suena sin que entre audio: sin una cola infinita, un DAW puede dejar de llamar al plugin en silencio y cortarlo.
+    double getTailLengthSeconds() const override { return std::numeric_limits<double>::infinity(); }
 
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
@@ -51,6 +53,10 @@ public:
     void clearMidiMapping (int command);
     juce::String midiMappingText (int command) const;
     juce::String lastMidiText() const;
+
+    // --- ventana (se guardan con el proyecto)
+    std::atomic<bool> tourShown { false };              // el tour ya se ha abierto solo en esta instancia
+    std::atomic<int> editorWidth { 0 };                 // 0 = tamaño de serie
 
     // --- uso interno de pruebas
     static constexpr int kStateMagic = 0x534c5031;      // 'SLP1'
@@ -76,7 +82,17 @@ private:
     float lastTrig_[sl::kNumCommands] = {};
     int64_t sinceTrig_[sl::kNumCommands] = {};
     bool primed_ = false;
+    std::atomic<uint32_t> restoreCount_ { 0 };          // impar mientras se abre un proyecto: ningún botón puede dispararse por ello
+    uint32_t seenRestore_ = 0;
     bool lastDownUi_[sl::kNumCommands] = {};
+    std::array<std::atomic<uint32_t>, sl::kNumCommands> uiPress_ {};      // Momentary: pulsaciones hechas en la ventana
+    uint32_t seenPress_[sl::kNumCommands] = {};
+    bool firedByUi_[sl::kNumCommands] = {};
+
+    // Audio de cada slot ya comprimido: guardar el proyecto otra vez sin haber grabado nada nuevo es inmediato.
+    struct SavedSlot { bool valid = false; uint32_t version = 0; juce::MemoryBlock data; };
+    SavedSlot saved_[sl::kSlots];
+    juce::CriticalSection saveLock_;
 
     // MIDI
     std::array<std::atomic<int>, sl::kNumCommands> midiMap_;     // 0 = nada; 1000+n = nota n; 2000+n = CC n

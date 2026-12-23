@@ -1,128 +1,110 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(SingerLoop VERSION 1.0.0 LANGUAGES C CXX)
+# macOS: binario universal (Apple Silicon + Intel), desde macOS 11. Debe ir antes de project().
+set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "")
+set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "")
 
-set(CMAKE_CXX_STANDARD 17)
+project(SingerLoop VERSION 1.1.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "Versión mínima de macOS")
-# Binario universal en macOS (Apple Silicon + Intel). En un Mac Intel antiguo se puede forzar con -DCMAKE_OSX_ARCHITECTURES=x86_64
-if(APPLE AND NOT CMAKE_OSX_ARCHITECTURES)
-    set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "" FORCE)
+
+# Runtime estático en Windows: los binarios no dependen de las DLL de Visual C++.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+if(MSVC)
+    add_compile_options(/utf-8)
 endif()
 
-option(SINGERLOOP_BUILD_PLUGIN "Compilar el plugin VST3 (necesita JUCE)" ON)
-option(SINGERLOOP_BUILD_TESTS  "Compilar los tests del motor de audio" ON)
-option(SINGERLOOP_MIDI_INPUT   "El plugin acepta MIDI (aprender notas/CC dentro del plugin). En Live no llega MIDI a un efecto de audio: allí se mapean los parámetros con Cmd/Ctrl+M" ON)
-option(SINGERLOOP_BUILD_STANDALONE "Compilar también la versión Standalone (sólo para pruebas)" OFF)
-option(SINGERLOOP_UI_PREVIEW "Compilar la herramienta que dibuja la interfaz en un PNG (sólo para desarrollo)" OFF)
-set(SINGERLOOP_JUCE_DIR "" CACHE PATH "Carpeta de una copia local de JUCE (si está vacía se descarga JUCE 8 de GitHub)")
-set(SINGERLOOP_JUCE_TAG "8.0.16-security" CACHE STRING "Versión de JUCE que se descarga")
+option(SINGERLOOP_BUILD_PLUGIN "Compilar el plugin (necesita JUCE)" ON)
+option(SINGERLOOP_BUILD_TESTS "Compilar las pruebas" ON)
 
-# ------------------------------------------------------------------------------------------------
-# Motor de audio (sin dependencias externas)
+# JUCE y el adaptador CLAP: los de apeSCape si está al lado (mismas versiones); si no, se descargan.
+set(_familia "${CMAKE_SOURCE_DIR}/../../apeSCape/external")
+if(NOT EXISTS "${_familia}/JUCE/CMakeLists.txt")
+    set(_familia "")
+endif()
+set(SINGERLOOP_EXTERNAL_DIR "${_familia}" CACHE PATH "Carpeta con JUCE y clap-juce-extensions (vacía: se descargan)")
+
+# --- Motor de audio (sin dependencias)
 add_library(singerloop_engine STATIC Source/Engine/SingerLoopEngine.cpp)
 target_include_directories(singerloop_engine PUBLIC Source/Engine)
-target_compile_features(singerloop_engine PUBLIC cxx_std_17)
 
 if(SINGERLOOP_BUILD_TESTS)
     enable_testing()
-    add_executable(singerloop_engine_tests Tests/engine_tests.cpp)
-    target_link_libraries(singerloop_engine_tests PRIVATE singerloop_engine)
     find_package(Threads REQUIRED)
-    target_link_libraries(singerloop_engine_tests PRIVATE Threads::Threads)
+    add_executable(singerloop_engine_tests Tests/engine_tests.cpp)
+    target_link_libraries(singerloop_engine_tests PRIVATE singerloop_engine Threads::Threads)
     add_test(NAME engine COMMAND singerloop_engine_tests)
 endif()
 
-# ------------------------------------------------------------------------------------------------
-# Plugin
-if(SINGERLOOP_BUILD_PLUGIN)
-    if(SINGERLOOP_JUCE_DIR)
-        add_subdirectory(${SINGERLOOP_JUCE_DIR} juce EXCLUDE_FROM_ALL)
-    else()
-        include(FetchContent)
-        FetchContent_Declare(juce
-            GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
-            GIT_TAG ${SINGERLOOP_JUCE_TAG}
-            GIT_SHALLOW TRUE)
-        FetchContent_MakeAvailable(juce)
-    endif()
+if(NOT SINGERLOOP_BUILD_PLUGIN)
+    return()
+endif()
 
-    set(_formats VST3)
-    if(SINGERLOOP_BUILD_STANDALONE)
-        list(APPEND _formats Standalone)
-    endif()
-    if(SINGERLOOP_MIDI_INPUT)
-        set(_midi_in TRUE)
-    else()
-        set(_midi_in FALSE)
-    endif()
+if(SINGERLOOP_EXTERNAL_DIR)
+    add_subdirectory("${SINGERLOOP_EXTERNAL_DIR}/JUCE" juce EXCLUDE_FROM_ALL)
+    add_subdirectory("${SINGERLOOP_EXTERNAL_DIR}/clap-juce-extensions" clap-juce-extensions EXCLUDE_FROM_ALL)
+else()
+    include(FetchContent)
+    FetchContent_Declare(juce GIT_REPOSITORY https://github.com/juce-framework/JUCE.git GIT_TAG 9.0.4 GIT_SHALLOW TRUE)
+    FetchContent_Declare(clapjuce GIT_REPOSITORY https://github.com/free-audio/clap-juce-extensions.git
+        GIT_TAG 6bde108329ff9fc24404b79b8b397261a75cf6a8)
+    FetchContent_MakeAvailable(juce clapjuce)
+endif()
 
-    juce_add_plugin(SingerLoop
-        PRODUCT_NAME "Singer Loop"
-        COMPANY_NAME "Blackpanda"
-        COMPANY_WEBSITE ""
-        BUNDLE_ID com.blackpanda.singerloop
-        PLUGIN_MANUFACTURER_CODE Bpnd
-        PLUGIN_CODE Sglp
-        FORMATS ${_formats}
-        VST3_CATEGORIES Fx Tools
-        IS_SYNTH FALSE
-        NEEDS_MIDI_INPUT ${_midi_in}
-        NEEDS_MIDI_OUTPUT FALSE
-        IS_MIDI_EFFECT FALSE
-        EDITOR_WANTS_KEYBOARD_FOCUS FALSE
-        COPY_PLUGIN_AFTER_BUILD FALSE
-        VERSION ${PROJECT_VERSION})
+set(_formats VST3)
+if(APPLE)
+    list(APPEND _formats AU)
+endif()
 
-    juce_add_binary_data(SingerLoopAssets SOURCES Assets/blackpanda_logo.png)
+# Los códigos (Bpnd, Sglp) y los identificadores de los parámetros son los de la 1.0: los proyectos guardados con ella se abren igual.
+juce_add_plugin(SingerLoop
+    PRODUCT_NAME "Singer Loop"
+    COMPANY_NAME "Blackpanda"
+    BUNDLE_ID com.blackpanda.singerloop
+    PLUGIN_MANUFACTURER_CODE Bpnd
+    PLUGIN_CODE Sglp
+    FORMATS ${_formats}
+    VST3_CATEGORIES Fx Tools
+    AU_MAIN_TYPE kAudioUnitType_Effect      # "aufx": así Logic lo ofrece en pistas de audio y buses
+    IS_SYNTH FALSE
+    NEEDS_MIDI_INPUT TRUE
+    NEEDS_MIDI_OUTPUT FALSE
+    IS_MIDI_EFFECT FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    ICON_BIG Assets/icono_1024.png
+    ICON_SMALL Assets/icono_256.png
+    COPY_PLUGIN_AFTER_BUILD FALSE)
 
-    target_sources(SingerLoop PRIVATE
-        Source/Plugin/PluginProcessor.cpp
-        Source/Plugin/PluginEditor.cpp)
+set(_fuentes Source/Plugin/PluginProcessor.cpp Source/UI/PluginEditor.cpp)
+set(_defs JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0 JUCE_STRICT_REFCOUNTEDPOINTER=1)
 
-    target_include_directories(SingerLoop PRIVATE Source/Plugin)
+target_sources(SingerLoop PRIVATE ${_fuentes})
+target_include_directories(SingerLoop PRIVATE Source/Plugin Source/UI)
+target_compile_definitions(SingerLoop PUBLIC ${_defs})
+target_link_libraries(SingerLoop
+    PRIVATE singerloop_engine juce::juce_audio_utils
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
-    # Los textos de la interfaz están en UTF-8 (acentos, viñetas): sin /utf-8 Visual Studio los leería con la página de códigos local.
-    if(MSVC)
-        target_compile_options(SingerLoop PRIVATE /utf-8)
-        target_compile_options(singerloop_engine PRIVATE /utf-8)
-    endif()
+clap_juce_extensions_plugin(TARGET SingerLoop
+    CLAP_ID "com.blackpanda.singerloop"
+    CLAP_FEATURES audio-effect utility stereo)
 
-    target_compile_definitions(SingerLoop PUBLIC
-        JUCE_WEB_BROWSER=0
-        JUCE_USE_CURL=0
-        JUCE_VST3_CAN_REPLACE_VST2=0
-        JUCE_DISPLAY_SPLASH_SCREEN=0
-        JUCE_STRICT_REFCOUNTEDPOINTER=1
-        JUCE_MODAL_LOOPS_PERMITTED=0)
+# Pruebas del plugin entero sin DAW y capturas de la ventana para revisar y para los manuales.
+if(SINGERLOOP_BUILD_TESTS)
+    juce_add_console_app(SingerLoopUiPreview PRODUCT_NAME "SingerLoopUiPreview")
+    target_sources(SingerLoopUiPreview PRIVATE Tools/UiPreview.cpp ${_fuentes})
+    target_include_directories(SingerLoopUiPreview PRIVATE Source/Plugin Source/UI)
+    target_compile_definitions(SingerLoopUiPreview PRIVATE ${_defs} JUCE_MODAL_LOOPS_PERMITTED=1
+        JucePlugin_WantsMidiInput=1 JucePlugin_Name="Singer Loop" JucePlugin_VersionString="${PROJECT_VERSION}")
+    target_link_libraries(SingerLoopUiPreview PRIVATE singerloop_engine juce::juce_audio_utils
+        juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 
-    target_link_libraries(SingerLoop
-        PRIVATE
-            singerloop_engine
-            SingerLoopAssets
-            juce::juce_audio_utils
-            juce::juce_audio_processors
-            juce::juce_gui_basics
-            juce::juce_graphics
-        PUBLIC
-            juce::juce_recommended_config_flags
-            juce::juce_recommended_lto_flags
-            juce::juce_recommended_warning_flags)
-
-    if(SINGERLOOP_UI_PREVIEW)
-        juce_add_console_app(SingerLoopUiPreview PRODUCT_NAME "SingerLoopUiPreview")
-        target_sources(SingerLoopUiPreview PRIVATE
-            Tools/UiPreview.cpp
-            Source/Plugin/PluginProcessor.cpp
-            Source/Plugin/PluginEditor.cpp)
-        target_include_directories(SingerLoopUiPreview PRIVATE Source/Plugin)
-        target_compile_definitions(SingerLoopUiPreview PUBLIC
-            JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=1)
-        target_link_libraries(SingerLoopUiPreview PRIVATE
-            singerloop_engine SingerLoopAssets
-            juce::juce_audio_utils juce::juce_audio_processors juce::juce_gui_basics juce::juce_graphics
-            juce::juce_recommended_config_flags)
-    endif()
+    # Abre con el plugin nuevo un proyecto guardado con uno anterior (necesita los dos .vst3).
+    juce_add_console_app(SingerLoopCompat PRODUCT_NAME "SingerLoopCompat")
+    target_sources(SingerLoopCompat PRIVATE Tests/compat.cpp)
+    target_compile_definitions(SingerLoopCompat PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_PLUGINHOST_VST3=1)
+    target_link_libraries(SingerLoopCompat PRIVATE juce::juce_audio_processors juce::juce_recommended_config_flags)
 endif()

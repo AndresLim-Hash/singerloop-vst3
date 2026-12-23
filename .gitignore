@@ -1,6 +1,5 @@
-build*/
-*.user
-.DS_Store
-.vs/
-.idea/
-CMakeUserPresets.json
+build/
+build_mac/
+dist/
+__pycache__/
+_*.html

@@ -22,9 +22,9 @@
 namespace sl {
 
 constexpr int kSlots = 3;
-constexpr int kWaveBins = 320;
+constexpr int kWaveBins = 800;
 constexpr double kMaxCaptureSeconds = 118.0;     // igual que el dispositivo Max for Live
-constexpr int64_t kMaxSlotFrames = 12000000;     // tope de memoria por slot (a 96 kHz sigue dando 118 s)
+constexpr int64_t kMaxSlotFrames = 22656000;     // tope de memoria por slot: 118 s a 192 kHz
 
 enum class Command : int { Capture = 0, PlayStop, SlotA, SlotB, SlotC, NextBar };
 constexpr int kNumCommands = 6;
@@ -79,6 +79,8 @@ struct Snapshot
     bool playOn = false;            // botón PLAY/STOP en verde (suena o espera)
     bool hasLoop[kSlots] = { false, false, false };
     int bars[kSlots] = { 0, 0, 0 };
+    float seconds[kSlots] = { 0, 0, 0 };    // duración y tempo de grabación de cada loop
+    float tempo[kSlots] = { 0, 0, 0 };
     int active = -1, pending = -1, recording = -1;
     bool loopPlaying = false;
     float phase[kSlots] = { 0, 0, 0 };
@@ -120,6 +122,7 @@ public:
     // Estado: guardar / recuperar loops (hilo de interfaz).
     bool exportSlot (int slot, std::vector<float>& L, std::vector<float>& R, SlotMeta& meta) const;
     bool loadSlot (int slot, const float* L, const float* R, const SlotMeta& meta);
+    uint32_t slotVersion (int slot) const { return slots_[slot].gen.load (std::memory_order_acquire); }   // cambia cada vez que cambia el audio del slot
     bool clearSlot (int slot);
     void restoreSelection (int activeSlot, int loadedMask);     // tras cargar: slot activo + estado RESTORED:ABC
 
@@ -177,6 +180,7 @@ private:
     void queueOrSelectBank (int bank);
     void stopVoice (Voice& v, int fadeFrames);
     bool scheduleBarWait (bool countIn);
+    void resyncBarWait();
     void onBarEvent();
     bool anyWaiting() const { return waitingCapture_ || waitingPlay_ || (forcedSwapRequested_ && pendingBank_ >= 0); }
     void setStatus (StatusCode c, int slot = 0, int value = 0);

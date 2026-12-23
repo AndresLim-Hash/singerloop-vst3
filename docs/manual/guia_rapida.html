@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Singer Loop — Guía rápida</title><link rel="stylesheet" href="estilo.css"></head><body>
+<section class="portada">
+  <div class="franja"></div><div class="marco"></div>
+  <div class="sello">BLACKPANDA · EFECTO VST3 · CLAP · AU</div>
+  <h1>Singer Loop<b>Guía rápida</b></h1>
+  <img class="icono" src="../../Assets/icono_1024.png" alt="">
+  <p class="bajada">Del proyecto a los auriculares del cantante en cinco minutos: montar la pista, grabar un loop y cambiar entre tres.</p>
+  <img class="captura" src="capturas/sonando.png" alt="La ventana de Singer Loop con tres loops">
+  <div class="pie"><span>Versión 1.1</span><span>Para la referencia completa: Singer Loop — Guía completa</span></div>
+</section>
+<nav class="indice"><h2 id="indice">Contenido</h2><ol><!--INDICE--></ol>
+<h3>Para qué sirve</h3>
+<p>El cantante quiere practicar el estribillo mientras tú editas otra cosa. Singer Loop graba esos compases de tu proyecto y se los deja
+sonando en bucle por sus auriculares. Puedes parar el DAW, moverte por el tema o cambiar de sección: su loop sigue.</p>
+<div class="caja prueba"><span class="et">También dentro del plugin</span><p>La primera vez se abre un <strong>tour</strong> de doce pasos.
+El botón <kbd>?</kbd> lo repite cuando quieras, y el <kbd>?</kbd> de cada panel explica solo ese panel.</p></div></nav>
+
+<h2 class="cap" id="montar"><span class="n">1</span>Montar la pista</h2>
+<p class="entradilla">Singer Loop graba lo que entra en su pista y manda el loop por la salida de esa misma pista. Solo hay que hacerlo una vez por proyecto.</p>
+<div class="flujo"><div><b>Tu proyecto</b>La mezcla que suena en el Main.</div><i>→</i><div class="n"><b>Pista «Singer Loop»</b>Recibe la mezcla y lleva el plugin.</div><i>→</i><div class="v"><b>Auriculares</b>Una salida física solo para el cantante.</div></div>
+<h3>En Ableton Live</h3>
+<ol class="pasos">
+<li>Crea una <strong>pista de audio</strong> y arrastra a ella <strong>Singer Loop</strong> (Plug-Ins, carpeta Blackpanda).</li>
+<li>Pon <span class="ctl">Audio From: Resampling</span> y <span class="ctl">Monitor: In</span>. <span class="res">Con el proyecto en marcha, el medidor ENTRADA se mueve.</span></li>
+<li>Pon <span class="ctl">Audio To: Ext. Out</span> y elige la salida de los auriculares del cantante.</li>
+<li>Pulsa <span class="ctl">TONO</span> un momento. <span class="res">El cantante oye un pitido. Vuelve a apagarlo.</span></li>
+</ol>
+<div class="caja atencion"><span class="et">No la mandes al Main</span><p>Si la salida de esta pista vuelve al Main, el plugin se graba a sí mismo y el sonido se realimenta.</p></div>
+<h3>En otro DAW</h3>
+<p>La idea es la misma: una pista o un bus que reciba la mezcla, con Singer Loop insertado, y cuya salida vaya directa a los auriculares y no al bus principal.</p>
+
+<h2 class="cap" id="grabar"><span class="n">2</span>Tu primer loop</h2>
+<ol class="pasos">
+<li>En <span class="tab">GRABAR</span> elige <span class="ctl">LOOP LENGTH</span> 4 y <span class="ctl">REC SLOT</span> A.</li>
+<li>Pon en marcha el proyecto un poco antes de la parte que quieres.</li>
+<li>Pulsa <span class="ctl">CAPTURE</span>. <span class="res">El botón parpadea hasta el próximo compás y se queda rojo mientras graba.</span></li>
+<li>Espera a que acabe. <span class="res">El loop entra solo, sin hueco. Ya puedes parar el DAW: sigue sonando.</span></li>
+</ol>
+<figure class="anotada"><img src="capturas/sonando.png" alt="La ventana con el loop A sonando">
+<!--MARCAS bars:1 capture:2 slot0:3 playstop:4 stopmode:5 status:6-->
+<figcaption>1 Compases · 2 CAPTURE · 3 Botones A, B y C · 4 PLAY / STOP · 5 Qué se oye al parar · 6 STATUS, que te dice qué está pasando.</figcaption></figure>
+<div class="caja consejo"><span class="et">¿Te has equivocado?</span><p>Pulsa CAPTURE otra vez mientras espera o graba y se cancela. Si ya estaba grabando, ese slot queda vacío.</p></div>
+
+<h2 class="cap" id="cambiar"><span class="n">3</span>Tres loops para una sesión</h2>
+<p class="entradilla">Graba la estrofa en A, el estribillo en B y el puente en C, y ve cambiando según lo que pida el cantante.</p>
+<table><thead><tr><th>Quieres…</th><th>Haz esto</th></tr></thead><tbody>
+<tr><td class="m">Cambiar de loop sin cortes</td><td>Pulsa A, B o C. El nuevo parpadea en cola y entra cuando acaba el ciclo.</td></tr>
+<tr><td class="m">Que entre ya</td><td>Con el cambio en cola, pulsa <span class="ctl">NEXT BAR</span>: entra en el próximo compás.</td></tr>
+<tr><td class="m">Arrepentirte</td><td>Pulsa el loop que está sonando: se cancela el cambio.</td></tr>
+<tr><td class="m">Parar y arrancar</td><td><span class="ctl">PLAY / STOP</span>. No toca el transporte del DAW.</td></tr>
+<tr><td class="m">Que oiga la mezcla al parar</td><td>Pon <span class="ctl">AL PARAR</span> en MAIN. En SILENCIO no oye nada.</td></tr>
+<tr><td class="m">Grabar otro mientras suena uno</td><td>Elige un REC SLOT distinto y pulsa CAPTURE. La toma nueva queda en cola.</td></tr>
+</tbody></table>
+<h3>Al guardar</h3>
+<p>Los tres loops se guardan <strong>dentro del proyecto</strong>, sin archivos sueltos. Al abrirlo aparecen parados: pulsa PLAY.</p>
+
+<h2 class="cap sigue" id="ayuda"><span class="n">4</span>Si algo no va</h2>
+<table><thead><tr><th>Qué pasa</th><th>Qué mirar</th></tr></thead><tbody>
+<tr><td class="m">ENTRADA no se mueve</td><td>Audio From en Resampling, Monitor en In y el proyecto sonando.</td></tr>
+<tr><td class="m">El cantante no oye nada</td><td>Audio To debe ser su salida. Compruébalo con TONO. Tras STOP, mira AL PARAR.</td></tr>
+<tr><td class="m">AVISO:TOMA-SIN-AUDIO</td><td>Has grabado silencio: revisa la entrada de la pista.</td></tr>
+<tr><td class="m">ACTIVE-SLOT</td><td>Ibas a grabar encima del loop que suena. Elige otro REC SLOT o páralo.</td></tr>
+<tr><td class="m">TOO-LONG</td><td>Más de 118 segundos: baja LOOP LENGTH.</td></tr>
+<tr><td class="m">El loop va a otro tempo</td><td>Lo grabaste a otro tempo. Enciende TIME STRETCH.</td></tr>
+<tr><td class="m">No aparece en el DAW</td><td>Vuelve a escanear los plugins. Es un efecto de audio, no un instrumento.</td></tr>
+</tbody></table>
+<div class="caja consejo"><span class="et">Con un pad o un pedal</span><p>En Ableton Live: <span class="ctl">Configure</span> en la cabecera del plugin, toca el botón que quieras,
+<kbd>Ctrl</kbd>+<kbd>M</kbd> y toca tu pad. En los DAW que mandan MIDI a los efectos, usa el botón <span class="ctl">MIDI</span> del plugin.</p></div>
+</body></html>

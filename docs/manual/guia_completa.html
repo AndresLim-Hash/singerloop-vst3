@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Singer Loop — Guía completa</title><link rel="stylesheet" href="estilo.css"></head><body>
+<section class="portada">
+  <div class="franja"></div><div class="marco"></div>
+  <div class="sello">BLACKPANDA · EFECTO VST3 · CLAP · AU</div>
+  <h1>Singer Loop<b>Guía completa</b></h1>
+  <img class="icono" src="../../Assets/icono_1024.png" alt="">
+  <p class="bajada">Todo Singer Loop: montaje, cada control, control por MIDI, guardado, mensajes de STATUS y datos técnicos.</p>
+  <img class="captura" src="capturas/sonando.png" alt="La ventana de Singer Loop">
+  <div class="pie"><span>Versión 1.1</span><span>¿Tienes prisa? Singer Loop — Guía rápida</span></div>
+</section>
+<nav class="indice"><h2 id="indice">Contenido</h2><ol><!--INDICE--></ol></nav>
+
+<h2 class="cap" id="que-es"><span class="n">1</span>Qué es Singer Loop</h2>
+<p class="entradilla">Un efecto de audio que graba compases enteros de tu proyecto y los reproduce en bucle para el cantante, con independencia de lo que haga el DAW.</p>
+<p>Tiene tres huecos, <strong>A</strong>, <strong>B</strong> y <strong>C</strong>. Cada uno guarda un loop estéreo de hasta 118 segundos. La grabación empieza siempre en la entrada de
+un compás y dura un número exacto de compases, así que el loop empalma solo. Mientras suena un loop, la mezcla deja de pasar: el cantante oye solo el loop.</p>
+<div class="tarjetas">
+<div class="tarjeta"><h4>Ensayar</h4><p>El cantante repite el estribillo mientras tú editas otra parte.</p></div>
+<div class="tarjeta" style="border-color:var(--verde)"><h4>Grabar tomas</h4><p>Una sección en bucle, sin mover el transporte ni poner marcadores.</p></div>
+<div class="tarjeta" style="border-color:var(--naranja)"><h4>Escribir</h4><p>Tres ideas de acompañamiento a un toque de distancia.</p></div>
+</div>
+<h3>Qué cambia si vienes del dispositivo de Max for Live</h3>
+<table><thead><tr><th>Max for Live</th><th>Plugin</th></tr></thead><tbody>
+<tr><td>Solo Ableton Live con Max</td><td>Cualquier DAW con VST3, CLAP o AU</td></tr>
+<tr><td>Cambia él mismo la entrada y la salida de la pista</td><td>No toca el ruteo: lo montas tú una vez (capítulo 3)</td></tr>
+<tr><td>Loops en archivos .raw junto al set</td><td>Loops dentro del propio proyecto</td></tr>
+<tr><td>Segundo dispositivo para MIDI</td><td>Todo en uno (capítulo 10)</td></tr>
+<tr><td>TIME STRETCH con <em>groove~</em></td><td>Un algoritmo propio: conserva el tono, pero no suena idéntico</td></tr>
+</tbody></table>
+<p>Los sets del dispositivo de Max no se convierten: son dos cosas distintas y pueden convivir.</p>
+
+<h2 class="cap" id="instalar"><span class="n">2</span>Instalar y actualizar</h2>
+<h3>Windows 10 y 11 (64 bits)</h3>
+<ol class="pasos"><li>Cierra tu DAW.</li><li>Abre <strong>Instalar Singer Loop 1.1.0.exe</strong> y elige qué instalar: VST3, CLAP y manuales.</li>
+<li>Abre el DAW y vuelve a escanear los plugins si no aparece.</li></ol>
+<table><thead><tr><th>Qué</th><th>Dónde queda</th></tr></thead><tbody>
+<tr><td class="m">VST3</td><td>C:\Program Files\Common Files\VST3\Blackpanda</td></tr>
+<tr><td class="m">CLAP</td><td>C:\Program Files\Common Files\CLAP\Blackpanda</td></tr>
+<tr><td class="m">Manuales</td><td>C:\Program Files\Blackpanda\Singer Loop\Manual, y en el menú Inicio</td></tr>
+</tbody></table>
+<div class="caja limite"><span class="et">Aviso de Windows</span><p>El instalador no está firmado con un certificado de pago. Si Windows muestra «SmartScreen ha protegido tu PC», pulsa <em>Más información</em> y <em>Ejecutar de todas formas</em>.</p></div>
+<h3>macOS 11 o posterior (Apple Silicon e Intel)</h3>
+<p>Abre el .dmg y ejecuta el instalador. Como no está firmado por Apple, la primera vez puede que tengas que autorizarlo en <em>Ajustes del Sistema › Privacidad y seguridad › Abrir igualmente</em>. Instala el <strong>AU</strong> (Logic, GarageBand), el <strong>VST3</strong> y el <strong>CLAP</strong>.</p>
+<h3>Si tenías la 1.0</h3>
+<p>El instalador de Windows la sustituye, para que el DAW no vea el plugin dos veces, y guarda una copia en
+<em>%LOCALAPPDATA%\Blackpanda\Singer Loop\copia_anterior</em>. Los proyectos hechos con la 1.0 se abren con sus loops y ajustes.</p>
+<h3>Desinstalar</h3>
+<p>En Windows, desde <em>Configuración › Aplicaciones</em>. En Mac, con <em>Desinstalar Singer Loop</em>, en Aplicaciones › Blackpanda › Singer Loop. Los loops de tus proyectos no se tocan.</p>
+
+<h2 class="cap" id="montaje"><span class="n">3</span>Montaje en tu DAW</h2>
+<p class="entradilla">El plugin graba lo que entra en su pista y saca el loop por la salida de esa pista. Todo consiste en llevarle la mezcla y mandar su salida solo a los auriculares.</p>
+<div class="flujo"><div><b>Tu proyecto</b>La mezcla que suena en el Main.</div><i>→</i><div class="n"><b>Pista «Singer Loop»</b>Recibe la mezcla y lleva el plugin.</div><i>→</i><div class="v"><b>Auriculares</b>Una salida física solo para el cantante.</div></div>
+<div class="caja atencion"><span class="et">La regla de oro</span><p>La salida de esa pista nunca vuelve a la mezcla que está grabando. Si vuelve, el plugin se graba a sí mismo y se realimenta.</p></div>
+<h3>Ableton Live</h3>
+<ol class="pasos"><li>Crea una pista de audio y pon en ella Singer Loop.</li>
+<li><span class="ctl">Audio From: Resampling</span>. <span class="res">Recibe exactamente lo que suena en el Main.</span></li>
+<li><span class="ctl">Monitor: In</span>. <span class="res">Si no llega señal, arma también la pista.</span></li>
+<li><span class="ctl">Audio To: Ext. Out</span> y la salida de los auriculares. <span class="res">Si no aparece, actívala en Preferencias › Audio › Output Config.</span></li></ol>
+<h3>Otros DAW</h3>
+<p>Los nombres cambian, la idea no. Busca cómo hacer un <strong>envío o un bus auxiliar</strong> que reciba la mezcla:</p>
+<ul><li>Agrupa las pistas de la mezcla en un bus y manda ese bus, además de al principal, a una pista auxiliar.</li>
+<li>Inserta Singer Loop en la auxiliar.</li><li>Asigna la salida de la auxiliar a los auriculares, no al bus principal.</li></ul>
+<h3>Comprobarlo</h3>
+<p>Con el proyecto en marcha, <span class="ctl">ENTRADA</span> se mueve. Con <span class="ctl">TONO</span> encendido, el cantante oye un pitido. Si las dos cosas pasan, está bien montado.</p>
+
+<h2 class="cap" id="ventana"><span class="n">4</span>La ventana</h2>
+<figure class="anotada compacta"><img src="capturas/en_cola.png" alt="La ventana con un cambio en cola">
+<!--MARCAS midi:1 help:2 inMeter:3 status:4 slot0:5 wave0:6 bars:7 recslot:8 capture:9 playstop:10 nextbar:11 stopmode:12 autofade:13 stretch:14 volume:15 tone:16-->
+<figcaption>El loop A suena y otro espera en cola: su botón y NEXT BAR parpadean.</figcaption></figure>
+<ul class="leyenda">
+<li><b class="k">1</b>Panel MIDI</li><li><b class="k">2</b>Ayuda, tour y manuales</li><li><b class="k">3</b>Medidores de entrada y salida</li><li><b class="k">4</b>STATUS y su explicación</li>
+<li><b class="k">5</b>Botones A, B y C</li><li><b class="k">6</b>Onda, compases y cursor</li><li><b class="k">7</b>LOOP LENGTH</li><li><b class="k">8</b>REC SLOT</li>
+<li><b class="k">9</b>CAPTURE</li><li><b class="k">10</b>PLAY / STOP</li><li><b class="k">11</b>NEXT BAR</li><li><b class="k">12</b>AL PARAR</li>
+<li><b class="k">13</b>AUTO FADE</li><li><b class="k">14</b>TIME STRETCH</li><li><b class="k">15</b>Volumen</li><li><b class="k">16</b>TONO</li></ul>
+<p>Arrastra la esquina inferior derecha para cambiar el tamaño, del 60 al 200 %. Se guarda con el proyecto.</p>
+<h3>Lo que dicen los colores</h3>
+<table><thead><tr><th>Ves</th><th>Significa</th></tr></thead><tbody>
+<tr><td class="m">Botón relleno de su color</td><td>Ese loop está sonando</td></tr><tr><td class="m">Botón que parpadea</td><td>Está en cola: entra al acabar el ciclo</td></tr>
+<tr><td class="m">Borde de color</td><td>Tiene un loop listo</td></tr><tr><td class="m">Gris</td><td>Vacío</td></tr><tr><td class="m">Rojo</td><td>Esperando para grabar (parpadea) o grabando (fijo)</td></tr>
+</tbody></table>
+<p>En la onda, las líneas verticales son compases, y una de cada cuatro es amarilla. En los loops de 1 y 2 compases son más finas: dividen cada compás en cuatro, y la amarilla separa los dos compases.</p>
+
+<h2 class="cap" id="grabar"><span class="n">5</span>Grabar</h2>
+<figure><img src="capturas/grabando.png" alt="Grabando en el slot A"><figcaption>Grabando cuatro compases en el slot A.</figcaption></figure>
+<table class="ref"><tbody>
+<tr><td>LOOP LENGTH</td><td>Compases de la próxima captura: 1, 2, 4, 8, 16 o 32. El tope son 118 segundos; si no caben, STATUS dice TOO-LONG y no graba.</td></tr>
+<tr><td>REC SLOT</td><td>Dónde se graba. Si ya tenía un loop, la captura lo sustituye. El que está sonando no se puede pisar.</td></tr>
+<tr><td>CAPTURE</td><td>Espera al próximo compás y graba. Otro clic cancela.</td></tr>
+</tbody></table>
+<h3>Cómo espera al compás</h3>
+<ul><li><strong>Con el DAW en marcha</strong>, empieza en el siguiente compás. Si faltan menos de 80 ms, en el de después, para que no se pierda el arranque.</li>
+<li><strong>Con el DAW parado</strong>, cuenta un compás de espera al tempo del proyecto. Si le das a Play durante esa cuenta, se recoloca sobre el compás real.</li>
+<li>Si cambia el tempo o saltas a otro punto mientras espera, también se recoloca.</li></ul>
+<h3>Al terminar</h3>
+<p>Si no sonaba nada, el loop entra solo y sin hueco. Si ya sonaba otro, la toma nueva queda <strong>en cola</strong> (TAKE-READY) y entra al acabar el ciclo.</p>
+<div class="caja atencion"><span class="et">No muevas el transporte mientras graba</span><p>Durante la grabación se registra lo que suena. Si paras o saltas, el salto queda dentro del loop.</p></div>
+
+<h2 class="cap" id="reproducir"><span class="n">6</span>Reproducir y cambiar</h2>
+<table class="ref"><tbody>
+<tr><td>PLAY / STOP</td><td>Arranca o para el loop elegido. Con el DAW en marcha espera al próximo compás; parado, suena al momento. No mueve el transporte.</td></tr>
+<tr><td>A, B, C</td><td>Con un loop sonando, pone otro en cola. Con todo parado, elige cuál sonará con PLAY. Pulsar el que suena cancela la cola.</td></tr>
+<tr><td>NEXT BAR</td><td>El loop en cola entra en el próximo compás del DAW, con un fundido de 8 ms. Con el DAW parado, entra al momento.</td></tr>
+<tr><td>AL PARAR</td><td>SILENCIO: tras STOP el cantante no oye nada. MAIN: vuelve a oír la mezcla. Se puede cambiar con el loop ya parado.</td></tr>
+</tbody></table>
+<h3>Qué oye el cantante en cada momento</h3>
+<table><thead><tr><th>Situación</th><th>Oye</th></tr></thead><tbody>
+<tr><td>Recién abierto, sin loops</td><td>La mezcla</td></tr><tr><td>Primera captura, esperando y grabando</td><td>La mezcla</td></tr><tr><td>Un loop sonando</td><td>Solo el loop</td></tr>
+<tr><td>Grabando otro slot con un loop sonando</td><td>Solo el loop</td></tr><tr><td>Tras STOP</td><td>Nada o la mezcla, según AL PARAR</td></tr>
+</tbody></table>
+
+<h2 class="cap sigue" id="ajustes"><span class="n">7</span>Ajustes del loop</h2>
+<h3>AUTO FADE</h3>
+<p>Un fundido de 8 ms al principio y al final de cada vuelta. Evita el clic que se oye cuando la onda no empalma. Viene encendido. Apágalo si el loop tiene un sonido continuo, como un pad, y notas una pequeña respiración en cada vuelta.</p>
+<h3>TIME STRETCH</h3>
+<p>Cada loop recuerda a qué tempo se grabó; lo ves junto a su botón. Con TIME STRETCH encendido, el loop sigue el tempo actual sin cambiar el tono, y el panel muestra la velocidad: ×1.05 es un 5 % más rápido. Apagado, suena tal cual se grabó.</p>
+<ul><li>Funciona entre ×0.25 y ×4. Cuanto más cerca de ×1, mejor suena; los cambios grandes ablandan los golpes.</li>
+<li>Si el tempo no ha cambiado, el audio pasa intacto.</li></ul>
+
+<h2 class="cap" id="salida"><span class="n">8</span>Salida y medidores</h2>
+<table class="ref"><tbody>
+<tr><td>Volumen</td><td>De −60 a +6 dB, sobre todo lo que sale: mezcla y loops. No cambia lo que se graba. Al mínimo es silencio total. Doble clic: 0 dB.</td></tr>
+<tr><td>TONO</td><td>Un seno de 220 Hz a −14 dB para probar. Se suma a la entrada, así que <strong>también se graba</strong>. Siempre está apagado al abrir un proyecto.</td></tr>
+<tr><td>ENTRADA</td><td>Lo que llega a la pista. Amarillo desde −6 dB; rojo al llegar a 0.</td></tr>
+<tr><td>SALIDA</td><td>Lo que oye el cantante.</td></tr>
+<tr><td>TEMPO</td><td>El del DAW. En naranja, el DAW no lo da y se usan 120 BPM.</td></tr>
+</tbody></table>
+<div class="caja atencion"><span class="et">Cuida los oídos</span><p>Antes de que el cantante se ponga los auriculares, baja el volumen y súbelo poco a poco.</p></div>
+
+<h2 class="cap sigue" id="guardar"><span class="n">9</span>Guardar con el proyecto</h2>
+<p>El plugin guarda dentro del proyecto los tres loops, los ajustes, las teclas aprendidas y el tamaño de la ventana. No crea archivos aparte, así que puedes mover o copiar el proyecto sin perder nada.</p>
+<ul><li>Al abrirlo, STATUS dice <strong>RESTORED:ABC</strong> con los slots recuperados. Siempre aparecen parados.</li>
+<li>El audio se guarda sin pérdida, en 32 bits. Un minuto estéreo a 48 kHz son unos 23 MB antes de comprimir, así que los loops largos hacen crecer el proyecto.</li>
+<li>Si abres el proyecto a otra frecuencia de muestreo, los loops se convierten y mantienen el tono y la duración.</li>
+<li>Guardar un preset del plugin en el DAW también guarda los loops.</li></ul>
+
+<h2 class="cap" id="midi"><span class="n">10</span>Teclas, pads y pedales</h2>
+<p class="entradilla">Las seis órdenes, CAPTURE, PLAY / STOP, SLOT A, B, C y NEXT BAR, son parámetros del plugin. Hay dos caminos.</p>
+<h3>Mapear desde el DAW</h3>
+<p>Es el camino en Ableton Live, que no manda MIDI a los efectos de audio.</p>
+<ol class="pasos"><li>Pulsa <span class="ctl">Configure</span> en la cabecera del plugin en Live.</li><li>Toca en la ventana del plugin el botón que quieras. <span class="res">Aparece en el panel de Live.</span></li>
+<li>Cierra Configure, pulsa <kbd>Ctrl</kbd>+<kbd>M</kbd> (<kbd>Cmd</kbd>+<kbd>M</kbd> en Mac), haz clic en ese parámetro y toca tu pad.</li></ol>
+<h3>Aprender dentro del plugin</h3>
+<figure class="media"><img src="capturas/midi.png" alt="El panel MIDI"><figcaption>PLAY / STOP asignado a la nota 60 (C3).</figcaption></figure>
+<p>En los DAW que mandan MIDI a los efectos, como REAPER, pulsa <span class="ctl">MIDI</span>, luego <span class="ctl">Aprender</span> y toca la nota, el pad o el CC. <strong>Último MIDI</strong> te dice si está llegando algo. La misma tecla no puede dar dos órdenes, y no repite antes de 150 ms.</p>
+<h3>Toggle o Momentary</h3>
+<table><thead><tr><th>Modo</th><th>Cuenta una pulsación cuando…</th><th>Para</th></tr></thead><tbody>
+<tr><td class="m">Toggle</td><td>el valor cambia, suba o baje</td><td>Teclas y pads mapeados en Live</td></tr><tr><td class="m">Momentary</td><td>el valor sube de 0 a 1</td><td>Pedales que mandan 127 al pisar y 0 al soltar</td></tr></tbody></table>
+<div class="caja consejo"><span class="et">Prueba rápida</span><p>Si un pedal da dos órdenes, una al pisar y otra al soltar, cambia a Momentary.</p></div>
+
+<h2 class="cap" id="status"><span class="n">11</span>Mensajes de STATUS</h2>
+<p>Verde: todo va bien. Naranja: un aviso.</p>
+<table class="ref"><thead><tr><th>Mensaje</th><th>Qué significa</th></tr></thead><tbody>
+<tr><td>READY</td><td>Listo, sin loops todavía</td></tr><tr><td>PREROLL:1.7s</td><td>Faltan 1,7 s para empezar a grabar</td></tr><tr><td>CAPTURING-A:40%</td><td>Grabando en A</td></tr>
+<tr><td>LOOPING-A</td><td>Suena A</td></tr><tr><td>STOPPED-A</td><td>A está parado</td></tr><tr><td>SELECTED-B</td><td>B sonará al pulsar PLAY</td></tr>
+<tr><td>TAKE-READY</td><td>La toma nueva espera a que acabe el ciclo</td></tr><tr><td>SWITCH-QUEUED</td><td>Cambio en cola</td></tr><tr><td>SWAP-NEXT-BAR</td><td>El cambio entra en el próximo compás</td></tr>
+<tr><td>WAITING</td><td>PLAY pulsado: espera al próximo compás</td></tr><tr><td>QUEUE-CLEARED</td><td>Cambio cancelado</td></tr><tr><td>RESTORED:ABC</td><td>Loops recuperados del proyecto</td></tr>
+<tr><td>EMPTY-B</td><td>Aviso: B está vacío</td></tr><tr><td>REC-A</td><td>Aviso: A se está grabando</td></tr><tr><td>ACTIVE-SLOT</td><td>Aviso: no se puede grabar sobre el loop que suena</td></tr>
+<tr><td>NO-LOOP</td><td>Aviso: no hay nada que reproducir</td></tr><tr><td>NO-PENDING-LOOP</td><td>Aviso: NEXT BAR sin nada en cola</td></tr>
+<tr><td>ABORTED</td><td>Captura cancelada</td></tr><tr><td>TOO-LONG</td><td>Aviso: más de 118 segundos</td></tr><tr><td>AVISO:TOMA-SIN-AUDIO</td><td>La toma es silencio: revisa la entrada</td></tr>
+</tbody></table>
+
+<h2 class="cap" id="problemas"><span class="n">12</span>Solución de problemas</h2>
+<table class="ref"><tbody>
+<tr><td>No aparece en el DAW</td><td>Ciérralo, vuelve a abrirlo y escanea los plugins. Es un efecto de audio: no sale entre los instrumentos.</td></tr>
+<tr><td>ENTRADA no se mueve</td><td>En Live: Audio From en Resampling, Monitor en In. Prueba a armar la pista.</td></tr>
+<tr><td>Se acopla o va creciendo</td><td>La salida de la pista vuelve a la mezcla. Mándala solo a los auriculares.</td></tr>
+<tr><td>El cantante oye la mezcla y el loop a la vez</td><td>La mezcla le llega por otro camino, por ejemplo la monitorización directa de la interfaz de audio.</td></tr>
+<tr><td>Un clic en cada vuelta</td><td>Enciende AUTO FADE.</td></tr>
+<tr><td>El loop no encaja con el proyecto</td><td>El loop va por libre a propósito. Para alinearlo, STOP y PLAY con el DAW en marcha: entra en el próximo compás.</td></tr>
+<tr><td>El tour se abre solo</td><td>Marca «No volver a abrir este tour solo» en el propio tour.</td></tr>
+</tbody></table>
+
+<h2 class="cap sigue" id="tecnica"><span class="n">13</span>Datos técnicos y licencia</h2>
+<table class="ref"><tbody>
+<tr><td>Formatos</td><td>VST3 y CLAP en Windows 10/11 de 64 bits. VST3, CLAP y AU en macOS 11 o posterior, Apple Silicon e Intel.</td></tr>
+<tr><td>Canales</td><td>Estéreo, 2 entradas y 2 salidas</td></tr><tr><td>Latencia</td><td>Ninguna</td></tr><tr><td>Audio interno</td><td>32 bits en coma flotante</td></tr>
+<tr><td>Loops</td><td>3, de hasta 118 s cada uno, a cualquier frecuencia hasta 192 kHz</td></tr><tr><td>Precisión</td><td>La captura empieza y acaba en la muestra exacta del compás que da el DAW</td></tr>
+<tr><td>Cola</td><td>Infinita: el DAW no debe dejar de procesar el plugin aunque no entre audio</td></tr>
+</tbody></table>
+<h3>Licencia</h3>
+<p>Singer Loop es software libre bajo la <strong>GNU Affero General Public License, versión 3</strong>, y se ofrece sin ninguna garantía. Quien lo reciba tiene derecho a su código fuente. Está hecho con JUCE (AGPLv3) y clap-juce-extensions (MIT). VST es una marca registrada de Steinberg Media Technologies GmbH.</p>
+</body></html>
