@@ -180,5 +180,11 @@ end;
 
 procedure CurPageChanged(CurPageID: Integer);
 begin
-  if CurPageID = wpFinished then WizardForm.FinishedLabel.Caption := CustomMessage('Done');
+  if CurPageID <> wpFinished then Exit;
+  WizardForm.FinishedLabel.Caption := CustomMessage('Done');
+  if WizardIsComponentSelected('masterlink') then
+    WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + CustomMessage('DoneMasterLink');
 end;
+
+#define MasterLink Origen + "\MASTER LINK"
+#include "..\..\Tools\master_link\masterlink.iss"

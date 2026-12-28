@@ -15,6 +15,7 @@ Dónde se instala (para todos los usuarios del Mac):
   AU:   /Library/Audio/Plug-Ins/Components/Singer Loop.component
   CLAP: /Library/Audio/Plug-Ins/CLAP/Blackpanda/Singer Loop.clap
   Guías y desinstalador: /Applications/Blackpanda/Singer Loop
+  MASTER LINK (Max for Live): en tu User Library de Ableton Live; búscalo en el navegador de Live
 
 DESINSTALAR
 Doble clic en /Applications/Blackpanda/Singer Loop/"Desinstalar Singer Loop.command".

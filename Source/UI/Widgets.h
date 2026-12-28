@@ -188,6 +188,9 @@ class WaveView : public juce::Component, public juce::SettableTooltipClient
 public:
     WaveView (sl::Engine& e, int slot) : engine_ (e), slot_ (slot) {}
 
+    /** Lo que contó MASTER LINK al grabarlo: los acordes, sobre la onda, y la tonalidad, en naranja si el proyecto ya está en otra. */
+    void setInfo (sl::LoopInfo info, bool otherKey) { info_ = std::move (info); otherKey_ = otherKey; repaint(); }
+
     void update (const sl::Snapshot& s)
     {
         const int bars = s.bars[slot_];
@@ -247,6 +250,7 @@ public:
             g.setFont (Theme::font (12.5f));
             g.drawText (u8 ("Slot vacío: elígelo en REC SLOT y pulsa CAPTURE"), r, juce::Justification::centred);
         }
+        if (has_ && ! rec_) paintInfo (g, plot);
         if (phase_ >= 0.0f)
         {
             g.setColour (juce::Colours::white);
@@ -257,6 +261,34 @@ public:
     }
 
 private:
+    void paintInfo (juce::Graphics& g, juce::Rectangle<float> plot)
+    {
+        const auto tag = [&g] (const juce::String& t, float x, float y, float room, juce::Colour c)
+        {
+            const auto font = Theme::font (11.5f, true);
+            const float full = juce::GlyphArrangement::getStringWidth (font, t) + 9.0f, w = std::min (room, full);
+            if (w < std::min (full, 26.0f)) return;                     // no cabe: se lee en la ayuda de la onda
+            const juce::Rectangle<float> r (x, y, w, 16.0f);
+            g.setColour (Theme::well.withAlpha (0.82f));
+            g.fillRoundedRectangle (r, 3.0f);
+            g.setColour (c);
+            g.setFont (font);
+            g.drawText (t, r.reduced (4.0f, 0.0f), juce::Justification::centredLeft);
+        };
+        if (info_.beats > 0.0)
+            for (size_t i = 0; i < info_.chords.size(); ++i)
+            {
+                if (info_.chords[i].name.isEmpty()) continue;
+                const auto x = [&] (double beat) { return plot.getX() + plot.getWidth() * (float) juce::jlimit (0.0, 1.0, beat / info_.beats); };
+                const float from = x (info_.chords[i].beat), to = i + 1 < info_.chords.size() ? x (info_.chords[i + 1].beat) : plot.getRight();
+                tag (info_.chords[i].name, from + 1.0f, plot.getY() - 1.0f, to - from - 3.0f, Theme::text);
+            }
+        if (info_.key.isNotEmpty())
+            tag (info_.key, plot.getX() + 1.0f, plot.getBottom() - 15.0f, plot.getWidth(), otherKey_ ? Theme::accent2 : Theme::dim);
+    }
+
+    sl::LoopInfo info_;
+    bool otherKey_ = false;
     sl::Engine& engine_;
     int slot_, bars_ = 0;
     bool has_ = false, rec_ = false, selected_ = false;

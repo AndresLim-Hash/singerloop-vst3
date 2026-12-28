@@ -57,6 +57,7 @@ struct Params
     bool stretch = false;
     bool stopToMain = false;        // false = AL PARAR: SILENCIO
     bool tone = false;
+    float toneHz = 220.0f;          // con MASTER LINK, la tónica del proyecto
     float volumeDb = 0.0f;          // -60..+6, todo lo que sale
     float inputDb = 0.0f;           // -60..+12, lo que entra: cambia lo que se graba y la mezcla que pasa
 };
@@ -114,6 +115,7 @@ public:
                        const HostInfo& host, const Params& params, const Command* cmds, int numCmds);
 
     Snapshot getSnapshot();                                      // los medidores devuelven el pico desde la última lectura
+    int recordingSlot() const { return uiRecording_.load (std::memory_order_relaxed); }     // -1: no se graba
     static std::string statusText (const Snapshot& s);
     static StatusKind statusKindOf (StatusCode c);
 

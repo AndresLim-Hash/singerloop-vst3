@@ -12,7 +12,6 @@ namespace sl {
 namespace {
 
 constexpr float kToneLevel = 0.19952623f;          // -14 dB, como el dispositivo Max for Live
-constexpr double kToneHz = 220.0;
 constexpr double kSilentPeak = 0.0005;              // por debajo, la toma se considera sin audio
 constexpr double kMinWaitSeconds = 0.080;           // si faltan menos de 80 ms para el compás, se espera al siguiente
 
@@ -969,7 +968,7 @@ void Engine::processBlock (const float* inL, const float* inR, float* outL, floa
     for (int i = 0; i < numCmds; ++i) execute (cmds[i]);
 
     float blockInPk[2] = { 0, 0 }, blockOutPk[2] = { 0, 0 };
-    const double toneInc = 6.283185307179586 * kToneHz / sr_;
+    const double toneInc = 6.283185307179586 * (double) params_.toneHz / sr_;
 
     for (int i = 0; i < n; ++i)
     {

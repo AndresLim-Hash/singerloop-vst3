@@ -7,7 +7,7 @@
   <img class="icono" src="../../Assets/icono_1024.png" alt="">
   <p class="bajada">Todo Singer Loop: montaje, cada control, control por MIDI, guardado, mensajes de STATUS y datos técnicos.</p>
   <img class="captura" src="capturas/sonando.png" alt="La ventana de Singer Loop">
-  <div class="pie"><span>Versión 1.2</span><span>¿Tienes prisa? Singer Loop — Guía rápida</span></div>
+  <div class="pie"><span>Versión 1.3</span><span>¿Tienes prisa? Singer Loop — Guía rápida</span></div>
 </section>
 <nav class="indice"><h2 id="indice">Contenido</h2><ol><!--INDICE--></ol></nav>
 
@@ -32,21 +32,22 @@ un compás y dura un número exacto de compases, así que el loop empalma solo. 
 
 <h2 class="cap" id="instalar"><span class="n">2</span>Instalar y actualizar</h2>
 <h3>Windows 10 y 11 (64 bits)</h3>
-<ol class="pasos"><li>Cierra tu DAW.</li><li>Abre <strong>Instalar Singer Loop 1.2.0.exe</strong> y elige qué instalar: VST3, CLAP y manuales.</li>
+<ol class="pasos"><li>Cierra tu DAW.</li><li>Abre <strong>Instalar Singer Loop 1.3.0.exe</strong> y elige qué instalar: VST3, CLAP, manuales y MASTER LINK.</li>
 <li>Abre el DAW y vuelve a escanear los plugins si no aparece.</li></ol>
 <table><thead><tr><th>Qué</th><th>Dónde queda</th></tr></thead><tbody>
 <tr><td class="m">VST3</td><td>C:\Program Files\Common Files\VST3\Blackpanda</td></tr>
 <tr><td class="m">CLAP</td><td>C:\Program Files\Common Files\CLAP\Blackpanda</td></tr>
+<tr><td class="m">MASTER LINK</td><td>Tu User Library de Live: búscalo en el navegador (capítulo 11)</td></tr>
 <tr><td class="m">Manuales</td><td>C:\Program Files\Blackpanda\Singer Loop\Manual, y en el menú Inicio</td></tr>
 </tbody></table>
 <div class="caja limite"><span class="et">Aviso de Windows</span><p>El instalador no está firmado con un certificado de pago. Si Windows muestra «SmartScreen ha protegido tu PC», pulsa <em>Más información</em> y <em>Ejecutar de todas formas</em>.</p></div>
 <h3>macOS 11 o posterior (Apple Silicon e Intel)</h3>
-<p>Abre el .dmg y ejecuta el instalador. Como no está firmado por Apple, la primera vez puede que tengas que autorizarlo en <em>Ajustes del Sistema › Privacidad y seguridad › Abrir igualmente</em>. Instala el <strong>AU</strong> (Logic, GarageBand), el <strong>VST3</strong> y el <strong>CLAP</strong>.</p>
+<p>Abre el .dmg y ejecuta el instalador. Como no está firmado por Apple, la primera vez puede que tengas que autorizarlo en <em>Ajustes del Sistema › Privacidad y seguridad › Abrir igualmente</em>. Instala el <strong>AU</strong> (Logic, GarageBand), el <strong>VST3</strong>, el <strong>CLAP</strong> y <strong>MASTER LINK</strong>.</p>
 <h3>Si tenías la 1.0</h3>
 <p>El instalador de Windows la sustituye, para que el DAW no vea el plugin dos veces, y guarda una copia en
 <em>%LOCALAPPDATA%\Blackpanda\Singer Loop\copia_anterior</em>. Los proyectos hechos con la 1.0 se abren con sus loops y ajustes.</p>
 <h3>Desinstalar</h3>
-<p>En Windows, desde <em>Configuración › Aplicaciones</em>. En Mac, con <em>Desinstalar Singer Loop</em>, en Aplicaciones › Blackpanda › Singer Loop. Los loops de tus proyectos no se tocan.</p>
+<p>En Windows, desde <em>Configuración › Aplicaciones</em>. En Mac, con <em>Desinstalar Singer Loop</em>, en Aplicaciones › Blackpanda › Singer Loop. Los loops de tus proyectos no se tocan. MASTER LINK se queda, porque lo comparten varios plugins Blackpanda.</p>
 
 <h2 class="cap" id="montaje"><span class="n">3</span>Montaje en tu DAW</h2>
 <p class="entradilla">El plugin graba lo que entra en su pista y saca el loop por la salida de esa pista. Todo consiste en llevarle la mezcla y mandar su salida solo a los auriculares.</p>
@@ -121,7 +122,7 @@ un compás y dura un número exacto de compases, así que el loop empalma solo. 
 <table class="ref"><tbody>
 <tr><td>Entrada</td><td>De −60 a +12 dB, sobre lo que llega a la pista. <strong>Cambia lo que se graba</strong> y la mezcla que pasa, pero no los loops ya grabados. Doble clic: 0 dB.</td></tr>
 <tr><td>Salida</td><td>De −60 a +6 dB, sobre todo lo que sale: mezcla y loops. No cambia lo que se graba. Al mínimo es silencio total. Doble clic: 0 dB.</td></tr>
-<tr><td>TONO</td><td>Un seno de 220 Hz a −14 dB para probar. Se suma a la entrada, así que <strong>también se graba</strong>. Siempre está apagado al abrir un proyecto.</td></tr>
+<tr><td>TONO</td><td>Un seno de 220 Hz a −14 dB para probar. Con MASTER LINK, da la tónica del proyecto. Se suma a la entrada, así que <strong>también se graba</strong>. Siempre está apagado al abrir un proyecto.</td></tr>
 <tr><td>Medidor ENTRADA</td><td>Lo que llega a la pista, ya con el volumen de entrada. Amarillo desde −6 dB; rojo al llegar a 0.</td></tr>
 <tr><td>Medidor SALIDA</td><td>Lo que oye el cantante.</td></tr>
 <tr><td>TEMPO</td><td>El del DAW. En naranja, el DAW no lo da y se usan 120 BPM.</td></tr>
@@ -129,7 +130,7 @@ un compás y dura un número exacto de compases, así que el loop empalma solo. 
 <div class="caja atencion"><span class="et">Cuida los oídos</span><p>Antes de que el cantante se ponga los auriculares, baja el volumen y súbelo poco a poco.</p></div>
 
 <h2 class="cap sigue" id="guardar"><span class="n">9</span>Guardar con el proyecto</h2>
-<p>El plugin guarda dentro del proyecto los tres loops, los ajustes, las teclas aprendidas y el tamaño de la ventana. No crea archivos aparte, así que puedes mover o copiar el proyecto sin perder nada.</p>
+<p>El plugin guarda dentro del proyecto los tres loops, su sección, tonalidad y acordes, los ajustes, las teclas aprendidas y el tamaño de la ventana. No crea archivos aparte, así que puedes mover o copiar el proyecto sin perder nada.</p>
 <ul><li>Al abrirlo, STATUS dice <strong>RESTORED:ABC</strong> con los slots recuperados. Siempre aparecen parados.</li>
 <li>El audio se guarda sin pérdida, en 32 bits. Un minuto estéreo a 48 kHz son unos 23 MB antes de comprimir, así que los loops largos hacen crecer el proyecto.</li>
 <li>Si abres el proyecto a otra frecuencia de muestreo, los loops se convierten y mantienen el tono y la duración.</li>
@@ -151,7 +152,21 @@ un compás y dura un número exacto de compases, así que el loop empalma solo. 
 <tr><td class="m">Toggle</td><td>el valor cambia, suba o baje</td><td>Teclas y pads mapeados en Live</td></tr><tr><td class="m">Momentary</td><td>el valor sube de 0 a 1</td><td>Pedales que mandan 127 al pisar y 0 al soltar</td></tr></tbody></table>
 <div class="caja consejo"><span class="et">Prueba rápida</span><p>Si un pedal da dos órdenes, una al pisar y otra al soltar, cambia a Momentary.</p></div>
 
-<h2 class="cap" id="status"><span class="n">11</span>Mensajes de STATUS</h2>
+<h2 class="cap" id="masterlink"><span class="n">11</span>Con Ableton Live: MASTER LINK</h2>
+<p class="entradilla">MASTER LINK es un dispositivo de Max for Live que le cuenta tu proyecto al plugin. Viene en el instalador. Sin él, Singer Loop funciona igual que siempre.</p>
+<ol class="pasos"><li>En el navegador de Live, busca <span class="ctl">MASTER LINK</span> y ponlo en una pista MIDI. <span class="res">Con uno por proyecto basta. Hace falta Max for Live, que viene con Live Suite.</span></li>
+<li>Enciende el modo Escala de Live y elige la tonalidad. <span class="res">Arriba, en la ventana del plugin, aparece TONALIDAD.</span></li>
+<li>En MASTER LINK, elige en <span class="ctl">ACORDES</span> la pista MIDI que los toca, o déjalo en Auto.</li></ol>
+<figure><img src="capturas/live.png" alt="Tres loops con su sección, su tonalidad y sus acordes"><figcaption>Cada loop dice de qué sección es, en qué tonalidad está y qué acordes lleva.</figcaption></figure>
+<table class="ref"><tbody>
+<tr><td>Nombre del loop</td><td>En Session, el de la escena que suena. En Arrangement, el del último localizador antes de la toma. Es el que había al grabar: si luego cambias el nombre en Live, el del loop no cambia.</td></tr>
+<tr><td>Tonalidad</td><td>Abajo, en la onda. Sale en naranja si el proyecto está ahora en otra: la toma sigue sonando en la antigua.</td></tr>
+<tr><td>Acordes</td><td>Arriba, en la onda, cada uno donde empieza. Si no caben, deja el ratón sobre la onda y léelos todos.</td></tr>
+<tr><td>TONO</td><td>Da la tónica del proyecto, con su afinación, para que el cantante coja el tono. El botón dice cuál es. Con el modo Escala apagado, vuelve a los 220 Hz.</td></tr>
+</tbody></table>
+<p>Los datos se toman durante la captura y se guardan con el proyecto: se siguen viendo aunque quites MASTER LINK. Con el DAW parado solo se guarda la tonalidad. Los loops grabados antes de la 1.3 siguen como estaban; para ver sus datos hay que volver a grabarlos.</p>
+
+<h2 class="cap" id="status"><span class="n">12</span>Mensajes de STATUS</h2>
 <p>Verde: todo va bien. Naranja: un aviso.</p>
 <table class="ref"><thead><tr><th>Mensaje</th><th>Qué significa</th></tr></thead><tbody>
 <tr><td>READY</td><td>Listo, sin loops todavía</td></tr><tr><td>PREROLL:1.7s</td><td>Faltan 1,7 s para empezar a grabar</td></tr><tr><td>CAPTURING-A:40%</td><td>Grabando en A</td></tr>
@@ -163,7 +178,7 @@ un compás y dura un número exacto de compases, así que el loop empalma solo. 
 <tr><td>ABORTED</td><td>Captura cancelada</td></tr><tr><td>TOO-LONG</td><td>Aviso: más de 118 segundos</td></tr><tr><td>AVISO:TOMA-SIN-AUDIO</td><td>La toma es silencio: revisa la entrada</td></tr>
 </tbody></table>
 
-<h2 class="cap" id="problemas"><span class="n">12</span>Solución de problemas</h2>
+<h2 class="cap" id="problemas"><span class="n">13</span>Solución de problemas</h2>
 <table class="ref"><tbody>
 <tr><td>No aparece en el DAW</td><td>Ciérralo, vuelve a abrirlo y escanea los plugins. Es un efecto de audio: no sale entre los instrumentos.</td></tr>
 <tr><td>ENTRADA no se mueve</td><td>En Live: Audio From en Main (no en Resampling) y Monitor en In.</td></tr>
@@ -172,10 +187,11 @@ un compás y dura un número exacto de compases, así que el loop empalma solo. 
 <tr><td>Un clic en cada vuelta</td><td>Enciende AUTO FADE.</td></tr>
 <tr><td>El loop no encaja con el proyecto</td><td>El loop va por libre a propósito. Para alinearlo, STOP y PLAY con el DAW en marcha: entra en el próximo compás.</td></tr>
 <tr><td>El texto se ve borroso en Live</td><td>Clic derecho en el título del plugin, en la cadena de efectos, y desactiva <em>Ventana Auto-Scale del Plug-In</em>. Quítalo y vuelve a cargarlo.</td></tr>
+<tr><td>No sale la tonalidad ni el nombre de la sección</td><td>MASTER LINK tiene que estar en el proyecto y el modo Escala de Live, encendido. El nombre es el de la escena o el localizador: ponles uno.</td></tr>
 <tr><td>El tour se abre solo</td><td>Marca «No volver a abrir este tour solo» en el propio tour.</td></tr>
 </tbody></table>
 
-<h2 class="cap sigue" id="tecnica"><span class="n">13</span>Datos técnicos y licencia</h2>
+<h2 class="cap sigue" id="tecnica"><span class="n">14</span>Datos técnicos y licencia</h2>
 <table class="ref"><tbody>
 <tr><td>Formatos</td><td>VST3 y CLAP en Windows 10/11 de 64 bits. VST3, CLAP y AU en macOS 11 o posterior, Apple Silicon e Intel.</td></tr>
 <tr><td>Canales</td><td>Estéreo, 2 entradas y 2 salidas</td></tr><tr><td>Latencia</td><td>Ninguna</td></tr><tr><td>Audio interno</td><td>32 bits en coma flotante</td></tr>

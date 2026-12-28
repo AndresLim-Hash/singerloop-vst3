@@ -96,7 +96,7 @@ public:
           stretch (p.apvts, sl::ids::stretch, "TIME STRETCH",
                    u8 ("TIME STRETCH: el loop sigue el tempo del proyecto sin cambiar de tono. Apagado, suena a su velocidad original."), Theme::violet),
           tone (p.apvts, sl::ids::tone, "TONO",
-                u8 ("TONO de prueba: seno de 220 Hz a -14 dB. Sirve para comprobar los auriculares y la grabación. Al abrir el proyecto siempre está apagado."), Theme::warning),
+                u8 ("TONO de prueba: seno de 220 Hz a -14 dB. Sirve para comprobar los auriculares y la grabación. Con MASTER LINK en Live, da la tónica del proyecto. Al abrir el proyecto siempre está apagado."), Theme::warning),
           input (p.apvts, sl::ids::input, "Entrada", u8 ("Volumen de lo que entra, de -60 a +12 dB. Cambia lo que se graba. Los loops ya grabados no cambian. Doble clic: 0 dB."), Theme::accent),
           volume (p.apvts, sl::ids::volume, "Salida", u8 ("Volumen de todo lo que sale del plugin, de -60 a +6 dB. Doble clic: 0 dB."), Theme::accent),
           waves { WaveView (p.engine(), 0), WaveView (p.engine(), 1), WaveView (p.engine(), 2) },
@@ -139,7 +139,7 @@ public:
             trigger (b, (int) sl::Command::SlotA + i);
             put (b, "slot" + juce::String (i), R (rLoops.getX() + 12, y, 74, 78));
             put (waves[(size_t) i], "wave" + juce::String (i), R (rLoops.getX() + 206, y, rLoops.getWidth() - 218, 78));
-            waves[(size_t) i].setTooltip (u8 ("La onda del loop, con sus compases y el cursor de reproducción."));
+            waves[(size_t) i].setTooltip (waveTip ({}, false));
         }
 
         // grabar
@@ -215,6 +215,11 @@ public:
         logo.draw (g, { 16.0f, 4.0f, 220.0f, 30.0f });
         text (g, u8 ("BLACKPANDA  \xc2\xb7  v") + kVersion, R (17, 34, 220, 14), Theme::caps (9.5f), Theme::dim);
 
+        if (projectKey.isNotEmpty())                                   // sólo con MASTER LINK
+        {
+            text (g, "TONALIDAD", R (226, 10, 110, 14), Theme::caps (9.5f), Theme::dim);
+            text (g, projectKey, R (226, 23, 118, 22), Theme::font (15.0f, true), Theme::text);
+        }
         text (g, "TEMPO", R (352, 10, 50, 14), Theme::caps (9.5f), Theme::dim);
         text (g, juce::String (bpm, 1), R (352, 23, 70, 22), Theme::font (18.0f, true), haveTempo ? Theme::text : Theme::warning);
         text (g, haveTempo ? "BPM" : "sin host", R (402, 27, 56, 16), Theme::font (11.0f), Theme::dim);
@@ -243,6 +248,22 @@ public:
     void refresh (const sl::Snapshot& s, bool blink)
     {
         using B = BigButton;
+        if (const auto v = proc.live().version(); v != liveVersion)
+        {
+            liveVersion = v;
+            projectKey = proc.live().projectKey();
+            const auto tonic = proc.live().tonic();
+            tone.setButtonText (tonic.isEmpty() ? juce::String ("TONO") : u8 ("TONO \xc2\xb7 ") + tonic);
+            for (int i = 0; i < sl::kSlots; ++i)
+            {
+                const auto info = proc.live().loop (i);
+                liveSection[(size_t) i] = info.section;
+                const bool other = info.key.isNotEmpty() && projectKey.isNotEmpty() && info.key != projectKey;
+                waves[(size_t) i].setInfo (info, other);
+                waves[(size_t) i].setTooltip (waveTip (info, other));
+            }
+            repaint (0, 0, 470, 56);
+        }
         // CAPTURE: parpadea en rojo mientras espera al compás y se queda rojo grabando
         if (s.captureMode == 2)      capture.set ("GRABANDO", Theme::danger, B::full);
         else if (s.captureMode == 1) capture.set (u8 ("ESPERANDO AL COMPÁS"), Theme::danger, blink ? B::full : B::on);
@@ -263,7 +284,12 @@ public:
             n.stateColour = rec ? Theme::danger : playing ? c : queued ? Theme::warning : Theme::dim;
             n.state = rec ? "GRABANDO" : playing ? "SONANDO" : queued ? "EN COLA" : ! s.hasLoop[i] ? u8 ("VACÍO") : s.active == i ? "ELEGIDO" : "LISTO";
             n.bars = rec ? "REC" : s.hasLoop[i] ? juce::String (s.bars[i]) + (s.bars[i] == 1 ? u8 (" compás") : juce::String (" comp.")) : u8 ("\xe2\x80\x94");
-            if (s.hasLoop[i] && ! rec) n.detail = juce::String (s.seconds[i], 1) + u8 (" s \xc2\xb7 ") + juce::String (s.tempo[i], 1) + " BPM";
+            if (s.hasLoop[i] && ! rec && liveSection[(size_t) i].isNotEmpty())
+            {
+                n.detail = n.bars + u8 (" \xc2\xb7 ") + juce::String (s.tempo[i], 1) + " BPM";
+                n.bars = liveSection[(size_t) i];                             // el nombre de la escena o del localizador
+            }
+            else if (s.hasLoop[i] && ! rec) n.detail = juce::String (s.seconds[i], 1) + u8 (" s \xc2\xb7 ") + juce::String (s.tempo[i], 1) + " BPM";
             waves[(size_t) i].update (s);
         }
 
@@ -342,6 +368,9 @@ public:
         s.push_back ({ "8. STATUS", u8 ("Aquí lees siempre qué está pasando y qué hacer. Verde es normal; naranja, un aviso."), areas ({ "status" }), {}, {}, {} });
         s.push_back ({ "9. Manos libres", u8 ("Asigna una tecla, un pad o un pedal a cada orden con el botón MIDI. En Ableton Live, usa una pista MIDI armada con MIDI To = la pista de Singer Loop."),
                        areas ({ "midi" }), {}, {}, {} });
+        s.push_back ({ "En Ableton Live, con MASTER LINK", u8 ("Pon el dispositivo MASTER LINK en una pista MIDI. Cada loop llevará el nombre de su escena o localizador, su tonalidad "
+                       "y sus acordes, y TONO dará la tónica del proyecto. Hace falta Max for Live."),
+                       areas ({ "wave0" }), {}, {}, {} });
         s.push_back ({ "Todo listo", u8 ("Los tres loops se guardan dentro de tu proyecto. Este botón vuelve a abrir el tour, las guías y los manuales en PDF."),
                        areas ({ "help" }), {}, {}, {} });
         guide.start (std::move (s), "Tour de Singer Loop", Theme::accent, automatic);
@@ -375,6 +404,8 @@ public:
                      "con un loop sonando, pulsa otro slot con audio y mira cómo entra al acabar el ciclo.");
                 add ("Cambiar de idea", "Pulsa el loop que está sonando y el cambio en cola se cancela.", areas ({ "slot0" }));
                 add ("La onda", "Las líneas marcan los compases; la línea blanca, por dónde va el loop. A la izquierda ves su duración y el tempo al que se grabó.", areas ({ "wave0", "wave1", "wave2" }));
+                add ("Sección, tonalidad y acordes", "Con MASTER LINK en tu proyecto de Live, cada toma guarda el nombre de su escena o localizador, su tonalidad y los acordes de tu pista MIDI. "
+                     "La tonalidad sale en naranja si el proyecto ya está en otra.", areas ({ "wave0", "wave1", "wave2" }), "", "en MASTER LINK, elige la pista de ACORDES.");
                 break;
             case secRecord:
                 add ("LOOP LENGTH", "De 1 a 32 compases, con un máximo de 118 segundos.", areas ({ sl::ids::bars }), "", "4 u 8 compases.");
@@ -396,7 +427,7 @@ public:
                 add ("Entrada", "Sube o baja lo que entra antes de grabarlo. Los loops ya grabados no cambian. Doble clic vuelve a 0 dB.", areas ({ sl::ids::input }),
                      "con el proyecto en marcha, ajústala hasta que ENTRADA no llegue al rojo.");
                 add ("Salida", "Afecta a todo lo que sale: la mezcla y los loops. No cambia lo que se graba. Doble clic vuelve a 0 dB.", areas ({ sl::ids::volume }));
-                add ("TONO", "Un seno de 220 Hz para comprobar la salida. También se graba, así que apágalo antes de capturar.", areas ({ sl::ids::tone }));
+                add ("TONO", "Un seno de 220 Hz para comprobar la salida. Con MASTER LINK da la tónica del proyecto, para que el cantante coja el tono. También se graba, así que apágalo antes de capturar.", areas ({ sl::ids::tone }));
                 break;
             case secMidi:
                 add ("Aprender", "Pulsa Aprender en la fila de una orden y toca la tecla, el pad o el CC. La misma tecla solo puede dar una orden.",
@@ -429,6 +460,17 @@ private:
     {
         return { u8 ("Dónde se pone"), u8 ("En una pista de audio propia. En Ableton Live: Audio From = Main, Monitor = In y Audio To = la salida de los auriculares del cantante. "
                  "No la mandes al Main: el plugin se grabaría a sí mismo."), {}, {}, {}, {} };
+    }
+
+    static juce::String waveTip (const sl::LoopInfo& info, bool otherKey)
+    {
+        auto t = u8 ("La onda del loop, con sus compases y el cursor de reproducción.");
+        if (info.section.isNotEmpty()) t << u8 ("\nSección: ") << info.section;
+        if (info.key.isNotEmpty()) t << "\nTonalidad: " << info.key << (otherKey ? u8 (". El proyecto está ahora en otra.") : juce::String());
+        juce::StringArray names;
+        for (const auto& c : info.chords) if (c.name.isNotEmpty()) names.add (c.name);
+        if (! names.isEmpty()) t << "\nAcordes: " << names.joinIntoString (" - ");
+        return t;
     }
 
     static int rowY (int i) { return rLoops.getY() + 32 + i * 84; }
@@ -505,6 +547,9 @@ private:
     MidiPanel midiPanel;
 
     std::array<SlotInfo, 3> slotInfo;
+    std::array<juce::String, 3> liveSection;
+    juce::String projectKey;
+    uint32_t liveVersion = 0;
     juce::String speedText = "Original";
     bool stretching = false, haveTempo = false;
     double bpm = 120.0;

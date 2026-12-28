@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "")
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "")
 
-project(SingerLoop VERSION 1.2.0 LANGUAGES C CXX)
+project(SingerLoop VERSION 1.3.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -78,7 +78,7 @@ juce_add_plugin(SingerLoop
     ICON_SMALL Assets/icono_256.png
     COPY_PLUGIN_AFTER_BUILD FALSE)
 
-set(_fuentes Source/Plugin/PluginProcessor.cpp Source/UI/PluginEditor.cpp)
+set(_fuentes Source/link/MasterLink.cpp Source/link/LiveInfo.cpp Source/Plugin/PluginProcessor.cpp Source/UI/PluginEditor.cpp)
 set(_defs JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0 JUCE_STRICT_REFCOUNTEDPOINTER=1)
 
 target_sources(SingerLoop PRIVATE ${_fuentes})
@@ -97,7 +97,7 @@ if(SINGERLOOP_BUILD_TESTS)
     juce_add_console_app(SingerLoopUiPreview PRODUCT_NAME "SingerLoopUiPreview")
     target_sources(SingerLoopUiPreview PRIVATE Tools/UiPreview.cpp ${_fuentes})
     target_include_directories(SingerLoopUiPreview PRIVATE Source/Plugin Source/UI)
-    target_compile_definitions(SingerLoopUiPreview PRIVATE ${_defs} JUCE_MODAL_LOOPS_PERMITTED=1
+    target_compile_definitions(SingerLoopUiPreview PRIVATE ${_defs} JUCE_MODAL_LOOPS_PERMITTED=1 MASTERLINK_FIRST_PORT=47900
         JucePlugin_WantsMidiInput=1 JucePlugin_Name="Singer Loop" JucePlugin_VersionString="${PROJECT_VERSION}")
     target_link_libraries(SingerLoopUiPreview PRIVATE singerloop_engine juce::juce_audio_utils
         juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)

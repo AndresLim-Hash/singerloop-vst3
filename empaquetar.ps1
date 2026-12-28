@@ -9,12 +9,16 @@ if (-not $iscc) { throw 'No encuentro Inno Setup 7 (ISCC.exe): https://jrsoftwar
 $art = Join-Path $Compilado 'SingerLoop_artefacts\Release'
 $stage = Join-Path $env:TEMP ('SingerLoopInno_' + [guid]::NewGuid().ToString('N'))
 $out = Join-Path $root 'dist'
-New-Item -ItemType Directory -Force $out, "$stage\VST3", "$stage\CLAP", "$stage\Manual" | Out-Null
+New-Item -ItemType Directory -Force $out, "$stage\VST3", "$stage\CLAP", "$stage\Manual", "$stage\MASTER LINK" | Out-Null
 try {
     Copy-Item "$art\VST3\Singer Loop.vst3" "$stage\VST3" -Recurse
     Copy-Item "$art\CLAP\Singer Loop.clap" "$stage\CLAP"
     Copy-Item "$root\docs\manual\*.pdf" "$stage\Manual"
     if ((Get-ChildItem "$stage\Manual").Count -ne 2) { throw 'Faltan los manuales: python docs/manual/construir.py' }
+    # MASTER LINK, con su fecha: la copia de la User Library solo se cambia por una mas nueva
+    $link = "$root\Tools\master_link"
+    Copy-Item "$link\MASTER LINK.amxd", "$link\LEEME.txt" "$stage\MASTER LINK"
+    (Get-Item "$stage\MASTER LINK\MASTER LINK.amxd").LastWriteTime = [datetime]::ParseExact((Get-Content "$link\fecha.txt" -Raw).Trim(), 'yyyy-MM-dd HH:mm:ss', [Globalization.CultureInfo]::InvariantCulture)
     $lic = "Singer Loop $version - Blackpanda`r`n`r`nSinger Loop es software libre bajo la GNU Affero General Public License, version 3. Puedes usarlo, estudiarlo, modificarlo y redistribuirlo bajo esa misma licencia; quien lo reciba tiene derecho a su codigo fuente. Se ofrece SIN NINGUNA GARANTIA.`r`n`r`n"
     $lic += (Get-Content "$root\LICENCIAS_TERCEROS.md" -Raw -Encoding UTF8) + "`r`n`r`n" + (Get-Content "$root\LICENSE.md" -Raw -Encoding UTF8)
     [IO.File]::WriteAllText("$stage\licencia.txt", $lic, (New-Object Text.UTF8Encoding $true))

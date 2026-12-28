@@ -155,8 +155,9 @@ void SingerLoopProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     applyPendingRestore();
 }
 
-sl::HostInfo SingerLoopProcessor::readHost()
+sl::HostInfo SingerLoopProcessor::readHost (double& beat)
 {
+    beat = 0.0;
     sl::HostInfo h;
     if (auto* ph = getPlayHead())
     {
@@ -170,6 +171,7 @@ sl::HostInfo SingerLoopProcessor::readHost()
             if (auto ppq = pos->getPpqPosition())
             {
                 const double bb = std::max (0.25, (double) h.sigNum * 4.0 / (double) h.sigDen);
+                beat = *ppq;
                 double into = *ppq;
                 if (auto bs = pos->getPpqPositionOfLastBarStart()) into = *ppq - *bs;
                 into = std::fmod (into, bb);
@@ -203,6 +205,7 @@ void SingerLoopProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
     p.tone = pTone->load() >= 0.5f;
     p.volumeDb = pVolume->load();
     p.inputDb = pInput->load();
+    p.toneHz = live_.toneHz();
 
     sl::Command cmds[32];
     int nc = 0;
@@ -265,9 +268,12 @@ void SingerLoopProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
     }
     midi.clear();
 
+    double beat = 0.0;
+    const auto host = readHost (beat);
     engine_.processBlock (buffer.getReadPointer (0), buffer.getReadPointer (1),
                           buffer.getWritePointer (0), buffer.getWritePointer (1),
-                          n, readHost(), p, cmds, nc);
+                          n, host, p, cmds, nc);
+    live_.afterBlock (host, beat, p.bars);
 }
 
 // ------------------------------------------------------------------------------------------------ interfaz -> parámetros
@@ -337,6 +343,8 @@ void SingerLoopProcessor::getStateInformation (juce::MemoryBlock& destData)
     auto state = apvts.copyState();
     state.setProperty ("tourShown", tourShown.load(), nullptr);
     state.setProperty ("editorWidth", editorWidth.load(), nullptr);
+    for (int i = 0; i < sl::kSlots; ++i)
+        state.setProperty ("loop" + juce::String (i), live_.loop (i).toText(), nullptr);
     std::unique_ptr<juce::XmlElement> xml (state.createXml());
     out.writeString (xml != nullptr ? xml->toString (juce::XmlElement::TextFormat().singleLine()) : juce::String());
 
@@ -403,6 +411,8 @@ void SingerLoopProcessor::setStateInformation (const void* data, int sizeInBytes
             const auto state = juce::ValueTree::fromXml (*xml);
             tourShown = (bool) state.getProperty ("tourShown", true);   // sin la propiedad: proyecto de la 1.0, ya sabe usarlo
             editorWidth = (int) state.getProperty ("editorWidth", 0);
+            for (int i = 0; i < sl::kSlots; ++i)
+                live_.setLoop (i, sl::LoopInfo::fromText (state.getProperty ("loop" + juce::String (i), {}).toString()));
             apvts.replaceState (state);
         }
     }

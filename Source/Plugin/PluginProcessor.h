@@ -7,6 +7,7 @@
 
 #include "Parameters.h"
 #include "SingerLoopEngine.h"
+#include "../link/LiveInfo.h"
 
 class SingerLoopProcessor : public juce::AudioProcessor
 {
@@ -42,6 +43,7 @@ public:
 
     // --- acceso para la interfaz
     sl::Engine& engine() { return engine_; }
+    sl::LiveInfo& live() { return live_; }
     juce::AudioProcessorValueTreeState apvts;
 
     // Botón de la interfaz (índice = sl::Command). Cambia el parámetro del botón, igual que lo haría un pad mapeado en el DAW.
@@ -63,10 +65,11 @@ public:
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
-    sl::HostInfo readHost();
+    sl::HostInfo readHost (double& ppq);
     void applyPendingRestore();
 
     sl::Engine engine_;
+    sl::LiveInfo live_ { engine_ };
 
     std::atomic<float>* pBars = nullptr;
     std::atomic<float>* pRecSlot = nullptr;

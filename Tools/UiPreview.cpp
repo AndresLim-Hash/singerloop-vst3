@@ -2,6 +2,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <iostream>
 #include "PluginEditor.h"
+#include "../Tests/FakeLive.h"
 
 static int checks = 0, failed = 0;
 #define CHECK(c) do { ++checks; if (! (c)) { ++failed; std::printf ("[FAIL] linea %d: %s\n", __LINE__, #c); } } while (0)
@@ -55,6 +56,7 @@ struct Rig
             p.processBlock (buf, midi);
             lastPeak = buf.getMagnitude (0, 512);
             pos += 512;
+            if (k % 5 == 0) p.live().poll();           // el reloj de 50 ms, que aquí no corre solo
             if (host.playing) host.beat += 512.0 / 48000.0 * host.bpm / 60.0;
         }
     }
@@ -230,6 +232,86 @@ int main (int argc, char** argv)
         Rig z; z.p.setStateInformation (old.getData(), (int) old.getSize()); z.prepare(); z.run (0.05);
         std::printf ("estado de la 1.0: %s\n", z.status().c_str());
         CHECK (z.status().rfind ("RESTORED", 0) == 0 && z.p.tourShown);
+    }
+
+    // MASTER LINK: cada toma se queda con su sección, su tonalidad y sus acordes
+    {
+        Rig z; z.prepare();
+        FakeLive live (z.p.live().receiver());
+        const auto names = [] (const sl::LoopInfo& i) { juce::StringArray a; for (auto& c : i.chords) a.add (juce::String (c.beat, 1) + "=" + c.name); return a.joinIntoString (" "); };
+        const auto label = [&] (const juce::String& id) { auto e = open (z); e->refreshNow (true); auto* c = byId (*e, id); return c != nullptr ? dynamic_cast<juce::Button*> (c)->getButtonText() : juce::String(); };
+        const auto pitch = [&]                                    // cruces por cero del TONO en un segundo
+        {
+            z.set (sl::ids::tone, 1.0f); z.silent = true; z.run (0.2);
+            int n = 0; float last = 0.0f;
+            juce::MidiBuffer none;
+            for (int k = 0; k < 94; ++k) { z.buf.clear(); z.p.processBlock (z.buf, none); for (int s = 0; s < 512; ++s) { const float v = z.buf.getSample (0, s); if (last < 0.0f && v >= 0.0f) ++n; last = v; } }
+            z.set (sl::ids::tone, 0.0f); z.run (0.2); z.silent = false;
+            return n / (94.0 * 512.0 / 48000.0);
+        };
+        z.run (0.1);
+        CHECK (z.p.live().projectKey().isEmpty() && label (sl::ids::tone) == "TONO" && std::abs (pitch() - 220.0) < 1.5);
+        live.key (2, 1709, "d\xc3\xb3rica"); z.run (0.1);
+        CHECK (z.p.live().projectKey() == juce::String::fromUTF8 ("Re d\xc3\xb3rica") && label (sl::ids::tone).endsWith ("Re"));
+        CHECK (std::abs (pitch() - 293.66) < 1.5);
+        live.key (9, 1453, "menor", 432.0f); z.run (0.1); CHECK (std::abs (pitch() - 216.0) < 1.5);
+        live.key (3, 2741, "mayor"); z.run (0.1); CHECK (std::abs (pitch() - 155.56) < 1.5);
+        live.key (3, 0, "mayor"); z.run (0.1); CHECK (z.p.live().projectKey().isEmpty() && std::abs (pitch() - 220.0) < 1.5);
+
+        // Session: la escena y sus acordes llegan un poco después del compás en que se lanza
+        const std::vector<std::pair<float, const char*>> verse { { 0.0f, "Rem" }, { 4.0f, "Sol7" }, { 8.0f, "Do" }, { 12.0f, "La7" } }, chorus { { 0.0f, "Fa" }, { 8.0f, "Sol" } };
+        live.key (2, 1709, "d\xc3\xb3rica"); live.scene (0, "Estrofa"); live.chords (verse, 16.0f, 0.0f);
+        z.host.beat = 14.0; z.set (sl::ids::bars, 2); z.set (sl::ids::recSlot, 0); z.click (sl::Command::Capture); z.run (1.2 + 0.25);
+        CHECK (z.status().rfind ("CAPTURING-A", 0) == 0);
+        live.scene (1, "Estribillo"); live.chords (chorus, 16.0f, 16.0f);
+        z.run (4.6); live.key (2, 1709, "d\xc3\xb3rica"); z.run (5.4);
+        auto a = z.p.live().loop (0);
+        CHECK (z.status() == "LOOPING-A" && a.section == "Estribillo" && a.key == juce::String::fromUTF8 ("Re d\xc3\xb3rica") && std::abs (a.beats - 16.0) < 0.01);
+        CHECK (names (a) == "0.0=Fa 8.0=Sol");
+        if (names (a) != "0.0=Fa 8.0=Sol") std::printf ("   %s\n", names (a).toRawUTF8());
+
+        // cambio de escena a media toma, ya pasada la mitad: los acordes siguen lo que suena y el nombre es el del principio
+        live.key (2, 1709, "d\xc3\xb3rica"); live.scene (0, "Estrofa"); live.chords (verse, 16.0f, 0.0f);
+        z.host.beat = 30.0; z.tune = 1; z.set (sl::ids::recSlot, 1); z.click (sl::Command::Capture); z.run (1.2 + 7.0);
+        live.scene (1, "Estribillo"); live.chords ({ { 0.0f, "Sib" } }, 4.0f, 32.0f); z.run (3.0);
+        a = z.p.live().loop (1);
+        CHECK (a.section == "Estrofa" && names (a).startsWith ("0.0=Rem 4.0=Sol7 8.0=Do") && names (a).endsWith ("=Sib"));
+
+        // Arrangement: el localizador anterior; escena sin nombre; sin acordes
+        live.key (2, 1709, "d\xc3\xb3rica"); live.scene (-1, ""); live.locators ({ { 0.0f, "Intro" }, { 32.0f, "Puente" }, { 64.0f, "Final" } }); live.chords ({ { 0.0f, "" } }, 4.0f, 0.0f);
+        z.host.beat = 38.0; z.tune = 2; z.set (sl::ids::bars, 1); z.set (sl::ids::recSlot, 2); z.click (sl::Command::Capture); z.run (1.2 + 5.0);
+        a = z.p.live().loop (2);
+        CHECK (a.section == "Puente" && names (a).isEmpty() && a.key.isNotEmpty());
+        z.run (10.0); z.click (sl::Command::SlotA); z.run (6.0); live.key (2, 1709, "d\xc3\xb3rica"); z.run (0.1);
+        z.p.live().setLoop (1, [&] { auto i = z.p.live().loop (1); i.chords.back() = { 12.0, "La7" }; i.chords.resize (4); return i; }());
+        {
+            auto e = open (z); e->refreshNow (true);
+            // el rótulo del primer acorde se dibuja aunque sea tan corto como «Fa»
+            const auto img = byId (*e, "wave0")->createComponentSnapshot (byId (*e, "wave0")->getLocalBounds(), true, 2.0f);
+            int white = 0;
+            for (int y = 4; y < 44; ++y) for (int x = 8; x < 64; ++x) if (const auto c = img.getPixelAt (x, y); c.getBrightness() > 0.8f && c.getSaturation() < 0.2f) ++white;
+            CHECK (white > 20);
+            save (*e, "live");
+        }
+
+        // se guarda con el proyecto, y sin MASTER LINK se sigue leyendo
+        juce::MemoryBlock st; z.p.getStateInformation (st);
+        Rig y; y.p.setStateInformation (st.getData(), (int) st.getSize()); y.prepare(); y.run (0.1);
+        for (int s = 0; s < sl::kSlots; ++s) CHECK (y.p.live().loop (s).toText() == z.p.live().loop (s).toText() && y.p.live().loop (s).section.isNotEmpty());
+        y.p.setStateInformation (one.getData(), (int) one.getSize()); y.run (0.1);
+        for (int s = 0; s < sl::kSlots; ++s) CHECK (y.p.live().loop (s).empty());
+
+        // el proyecto pasa a otra tonalidad: la onda lo avisa
+        live.key (5, 2741, "mayor"); z.run (0.1);
+        { auto e = open (z); e->refreshNow (true); auto* w = dynamic_cast<juce::SettableTooltipClient*> (byId (*e, "wave0")); CHECK (w != nullptr && w->getTooltip().contains ("otra")); }
+
+        // regrabar sin MASTER LINK (o con una escena sin nombre) no deja el rótulo antiguo
+        live.key (5, 0, ""); live.scene (3, "4"); z.host.beat = 0.5; z.set (sl::ids::bars, 0); z.set (sl::ids::recSlot, 2); z.click (sl::Command::Capture); z.run (6.0);
+        a = z.p.live().loop (2);
+        CHECK (a.section == "Escena 4" && a.key.isEmpty());
+        // parar el DAW a mitad y cancelar no rompe nada
+        z.set (sl::ids::recSlot, 1); z.host.playing = false; z.click (sl::Command::Capture); z.run (3.0); z.click (sl::Command::Capture); z.run (0.3);
+        CHECK (z.p.live().loop (1).section.isEmpty() && z.p.live().loop (1).chords.empty());
     }
 
     // tour y guías: cada paso señala algo visible y el bocadillo no lo tapa ni se sale
