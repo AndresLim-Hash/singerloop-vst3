@@ -1,9 +1,32 @@
 #include "LiveInfo.h"
+#include <algorithm>
 #include <cmath>
 
 namespace sl {
 
 static juce::String utf8 (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+
+static juce::String sceneLabel (int index, const std::string& name)
+{
+    const auto t = utf8 (name).trim();
+    return t.isEmpty() || t.containsOnly ("0123456789") ? "Escena " + (t.isEmpty() ? juce::String (index + 1) : t) : t;
+}
+
+static double barOf (const HostInfo& h) { return std::max (0.25, (double) h.sigNum * 4.0 / (double) h.sigDen); }
+
+/** Compases enteros desde `start` hasta el primer localizador que quede al menos a uno. -1 en `which`: no hay ninguno. */
+template <typename List, typename BeatOf>
+static int barsToNext (const List& list, BeatOf beatOf, double start, double bar, int& which)
+{
+    which = -1;
+    for (size_t i = 0; i < list.size(); ++i)
+        if (const double n = std::round ((beatOf (list[i]) - start) / bar); n >= 1.0)
+        {
+            which = (int) i;
+            return (int) std::min (n, 9999.0);
+        }
+    return 0;
+}
 
 juce::String LoopInfo::toText() const
 {
@@ -34,6 +57,138 @@ LoopInfo LoopInfo::fromText (const juce::String& s)
 
 LiveInfo::LiveInfo (Engine& e) : engine_ (e) { startTimerHz (20); }
 
+void LiveInfo::beforeBlock (const HostInfo& h, double ppq, int n, double sr, Params& p) noexcept
+{
+    const bool known = h.playing && h.haveBarPos;
+    const double bar = barOf (h);
+    hostBar_.store (bar, std::memory_order_relaxed);
+    hostInto_.store (h.beatsIntoBar, std::memory_order_relaxed);
+    if (const juce::SpinLock::ScopedTryLockType guard (shared_); guard.isLocked())
+    {
+        // El compás más cercano: si la captura empieza en este bloque, es el suyo
+        int which = -1;
+        sectionBars_ = known && ! locators_.empty()
+                           ? barsToNext (locators_, [] (double b) { return b; }, ppq - h.beatsIntoBar + (h.beatsIntoBar > bar * 0.5 ? bar : 0.0), bar, which) : 0;
+        follow_.id = askedId_;
+        follow_.slot = askedSlot_;
+        followBeat_ = askedBeat_;
+    }
+    p.sectionBars = isOn (sectionOn_) ? sectionBars_ : 0;
+
+    follow_.frame = -1;
+    follow_.late = 0.0;
+    follow_.queue = std::isnan (followBeat_);
+    if (! follow_.queue && known)
+    {
+        const double perBeat = 60.0 / std::max (20.0, h.bpm) * sr, to = (followBeat_ - ppq) * perBeat;
+        if (to < -bar * perBeat) follow_.queue = true;                  // de otro sitio de la canción
+        else if (to < (double) n - 0.5)
+        {
+            follow_.frame = std::max (0, (int) std::lround (to));
+            follow_.late = to < -1.0 ? -to : 0.0;
+        }
+    }
+    p.follow = follow_;
+    if (! isOn (sceneOn_)) p.follow.slot = -1;
+}
+
+SectionPlan LiveInfo::sectionPlan() const { const juce::ScopedLock guard (lock_); return plan_; }
+
+/** Los localizadores para el audio y, para la ventana, lo que mediría la captura desde el próximo compás. */
+void LiveInfo::readLocators (const masterlink::Info* info)
+{
+    SectionPlan plan;
+    std::vector<double> beats;
+    if (isOn (sectionOn_))
+    {
+        const double beat = hostBeat_.load (std::memory_order_relaxed);
+        if (info == nullptr) plan.why = SectionPlan::noLink;
+        else if (info->scene >= 0) plan.why = SectionPlan::session;     // suenan clips de Session: los localizadores no son de lo que se oye
+        else
+        {
+            auto list = info->locators;
+            std::stable_sort (list.begin(), list.end(), [] (const auto& a, const auto& b) { return a.beat < b.beat; });
+            for (const auto& l : list) beats.push_back (l.beat);
+            if (std::isnan (beat)) plan.why = SectionPlan::stopped;
+            else
+            {
+                const double bar = hostBar_.load (std::memory_order_relaxed), into = hostInto_.load (std::memory_order_relaxed);
+                int which = -1;
+                plan.bars = barsToNext (list, [] (const masterlink::Section& s) { return s.beat; }, beat - into + (into > 0.01 ? bar : 0.0), bar, which);
+                plan.why = which >= 0 ? SectionPlan::ok : SectionPlan::noLocator;
+                plan.beats = plan.bars * bar;
+                if (which >= 0) plan.until = utf8 (list[(size_t) which].name).trim();
+            }
+        }
+    }
+    {
+        const juce::SpinLock::ScopedLockType guard (shared_);
+        locators_.swap (beats);                                         // el antiguo se libera aquí, no en el audio
+    }
+    const juce::ScopedLock guard (lock_);
+    if (plan == plan_) return;
+    plan_ = plan;
+    version_.fetch_add (1);
+}
+
+/** El loop grabado en esa sección: el que suena, si es suyo; si no, el primero de A a C. */
+int LiveInfo::loopOf (const juce::String& section) const
+{
+    const auto is = [&] (int s) { return engine_.hasLoop (s) && loop (s).section == section; };
+    if (const int now = engine_.playingSlot(); now >= 0 && is (now)) return now;
+    for (int s = 0; s < kSlots; ++s) if (is (s)) return s;
+    return -1;
+}
+
+void LiveInfo::ask (int slot, double beat)
+{
+    const juce::SpinLock::ScopedLockType guard (shared_);
+    ++askedId_;
+    askedSlot_ = slot;
+    askedBeat_ = beat;
+}
+
+/** La escena lanzada se conoce antes de entrar: su loop se pide para ese pulso. Si no hubo aviso, manda la que suena. */
+void LiveInfo::followScene (const masterlink::Info* info)
+{
+    if (info == nullptr || ! isOn (sceneOn_))
+    {
+        if (following_) ask (-1, nowhere);
+        following_ = false;
+        return;
+    }
+    const double beat = hostBeat_.load (std::memory_order_relaxed);
+    const bool first = ! following_;
+    following_ = true;
+    if (first) { nextScene_ = -1; nextBeat_ = nowhere; }
+
+    const int next = info->nextSceneBeat >= 0.0 ? info->nextScene : -1;
+    const bool near = std::abs (beat - nextBeat_) < 0.5;                // NaN: falso
+    if (next >= 0)
+    {
+        if (next != nextScene_ || ! juce::approximatelyEqual (info->nextSceneBeat, nextBeat_))
+        {
+            nextScene_ = next;
+            nextBeat_ = info->nextSceneBeat;
+            ask (loopOf (sceneLabel (next, info->nextSceneName)), nextBeat_);
+        }
+    }
+    else if (nextScene_ >= 0 && ! near && ! (beat > nextBeat_))         // anulada. Live la da por lanzada un momento antes de que entre: ésa no
+    {
+        nextScene_ = -1;
+        nextBeat_ = nowhere;
+        ask (-1, nowhere);
+    }
+
+    const auto name = info->scene >= 0 ? sceneLabel (info->scene, info->sceneName) : juce::String();
+    if (info->scene == scene_ && name == sceneName_) return;
+    scene_ = info->scene;
+    sceneName_ = name;
+    if (first || scene_ < 0) return;                                    // al encenderlo, lo que ya suena se queda
+    if (scene_ == nextScene_ && (near || (beat > nextBeat_ && beat < nextBeat_ + 8.0))) return;     // la que se anunció: ya está pedida
+    ask (loopOf (name), nowhere);
+}
+
 void LiveInfo::afterBlock (const HostInfo& h, double ppq, int bars) noexcept
 {
     const bool known = h.playing && h.haveBarPos;
@@ -42,7 +197,7 @@ void LiveInfo::afterBlock (const HostInfo& h, double ppq, int bars) noexcept
     if (now >= 0 && wasRecording_ < 0)
     {
         // La toma empieza siempre en un compás: el que acaba de entrar en este bloque.
-        const double bar = std::max (0.25, (double) h.sigNum * 4.0 / (double) h.sigDen);
+        const double bar = barOf (h);
         takeStart_.store (known ? ppq - h.beatsIntoBar + (h.beatsIntoBar > bar * 0.5 ? bar : 0.0) : nowhere, std::memory_order_relaxed);
         takeBeats_.store (bar * bars, std::memory_order_relaxed);
         takes_.fetch_add (1, std::memory_order_release);
@@ -53,6 +208,12 @@ void LiveInfo::afterBlock (const HostInfo& h, double ppq, int bars) noexcept
 void LiveInfo::poll()
 {
     readProject();
+    {
+        const bool on = isOn (sectionOn_) || isOn (sceneOn_), heard = on && link_->alive();
+        const auto info = heard ? link_->info() : masterlink::Info();
+        readLocators (heard ? &info : nullptr);
+        followScene (heard ? &info : nullptr);
+    }
 
     const int rec = engine_.recordingSlot();
     const auto takes = takes_.load (std::memory_order_acquire);
@@ -90,9 +251,7 @@ void LiveInfo::poll()
         take_.section = {};
         if (info.scene >= 0)
         {
-            take_.section = utf8 (info.sceneName).trim();
-            if (take_.section.isEmpty() || take_.section.containsOnly ("0123456789"))
-                take_.section = "Escena " + (take_.section.isEmpty() ? juce::String (info.scene + 1) : take_.section);
+            take_.section = sceneLabel (info.scene, info.sceneName);
         }
         else
         {

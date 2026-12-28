@@ -222,6 +222,7 @@ std::string Engine::statusText (const Snapshot& s)
         case StatusCode::Aborted:       return "ABORTED";
         case StatusCode::TooLong:       return "TOO-LONG";
         case StatusCode::SilentTake:    return "AVISO:TOMA-SIN-AUDIO";
+        case StatusCode::SceneQueued:   return "SCENE-QUEUED";
     }
     return "";
 }
@@ -544,7 +545,7 @@ void Engine::beginCapture()
 
     const int slot = std::max (0, std::min (kSlots - 1, params_.recSlot));
     Slot& s = slots_[slot];
-    captureBars_ = params_.bars;
+    captureBars_ = params_.sectionBars > 0 ? params_.sectionBars : params_.bars;
     captureBeats_ = (double) captureBars_ * barBeats();
     captureTempo_ = tempo();
     const int64_t frames = (int64_t) std::llround (captureBeats_ * 60.0 / captureTempo_ * sr_);
@@ -660,7 +661,7 @@ void Engine::startVoice (Voice& v, int slot)
     v.slot = slot;
     v.pos = 0.0;
     v.stretching = false;
-    v.fadeLeft = v.fadeTotal = 0;
+    v.fadeLeft = v.fadeTotal = v.inLeft = 0;
     v.st.reset();
 }
 
@@ -785,6 +786,12 @@ void Engine::doPressSlot (int bank)
     if (bank < 0 || bank >= kSlots) return;
     if (capturing_ && recordingBank_ == bank) { setStatus (StatusCode::RecSlot, bank); return; }
     if (! readyAtBlock_[bank]) { setStatus (StatusCode::EmptySlot, bank); return; }
+    if (followWaiting_ >= 0 && loopPlaying_)                            // el que elige es el usuario, no la escena
+    {
+        if (bank == followWaiting_) return;                             // ya está en cola
+        dropFollow();
+        if (bank == activeBank_ && pendingBank_ < 0) { setStatus (StatusCode::QueueCleared); return; }
+    }
     if (loopPlaying_ && activeBank_ == bank)
     {
         // Pulsar el que suena cancela el cambio que estuviera en cola.
@@ -803,6 +810,11 @@ void Engine::doPressSlot (int bank)
 
 void Engine::doNextBar()
 {
+    if (followWaiting_ >= 0 && loopPlaying_ && pendingBank_ < 0)        // sin esperar a la escena
+    {
+        pendingBank_ = followWaiting_;
+        dropFollow();
+    }
     if (pendingBank_ < 0) { setStatus (StatusCode::NoPendingLoop); return; }
     if (! host_.playing)
     {
@@ -813,6 +825,32 @@ void Engine::doNextBar()
         forcedSwapRequested_ = true;
         setStatus (StatusCode::SwapNextBar);
         scheduleBarWait (false);
+    }
+}
+
+/** Entra la escena: suena su loop, si está grabado. Con todo parado sólo queda elegido para PLAY. */
+void Engine::enterFollowed()
+{
+    const Follow f = params_.follow;
+    dropFollow();
+    if (! readyAtBlock_[f.slot] || (waitingCapture_ && params_.recSlot == f.slot)) return;     // se va a grabar encima
+    if (! loopPlaying_)
+    {
+        activeBank_ = f.slot;
+        pendingBank_ = -1;
+        if (! waitingPlay_ && ! waitingCapture_ && ! capturing_) setStatus (StatusCode::Selected, f.slot);
+        return;
+    }
+    if (activeBank_ == f.slot) return;
+    if (f.queue) { queueOrSelectBank (f.slot); return; }
+
+    pendingBank_ = f.slot;
+    beginForcedSwap();
+    Voice& v = voices_[cur_];
+    if (f.late > 0.0 && v.active)
+    {
+        v.pos = std::fmod (f.late * speedFor (f.slot), (double) slots_[f.slot].frames);
+        v.inLeft = fadeMs8_;
     }
 }
 
@@ -882,6 +920,7 @@ bool Engine::readVoice (Voice& v, float& l, float& r, bool autoFade)
         wrapped = true;
     }
 
+    if (v.inLeft > 0) w *= 1.0f - (float) v.inLeft-- / (float) fadeMs8_;
     if (v.fadeTotal > 0)
     {
         w *= (float) v.fadeLeft / (float) v.fadeTotal;
@@ -953,6 +992,18 @@ void Engine::processBlock (const float* inL, const float* inR, float* outL, floa
 
     resyncBarWait();
 
+    // La escena lanzada en Live: su loop espera a que entre (se ve en cola). Va antes que las órdenes, que pueden cambiarlo.
+    {
+        const Follow& f = params_.follow;
+        const int before = followWaiting_;
+        followWaiting_ = f.slot >= 0 && f.slot < kSlots && f.id != followDone_ && readyAtBlock_[f.slot] && f.slot != activeBank_ ? f.slot : -1;
+        if (followWaiting_ != before && loopPlaying_ && ! capturing_ && ! waitingCapture_)
+        {
+            if (followWaiting_ >= 0) setStatus (StatusCode::SceneQueued, followWaiting_);
+            else if (pendingBank_ < 0) setStatus (StatusCode::Looping, activeBank_);            // anulada
+        }
+    }
+
     // Órdenes: primero las de la interfaz, luego las del hilo de audio (MIDI / parámetros)
     {
         uint32_t t = qTail_.load (std::memory_order_relaxed);
@@ -966,6 +1017,10 @@ void Engine::processBlock (const float* inL, const float* inR, float* outL, floa
         qTail_.store (t, std::memory_order_release);
     }
     for (int i = 0; i < numCmds; ++i) execute (cmds[i]);
+    if (params_.follow.slot >= 0 && followWaiting_ < 0 && (params_.follow.queue || params_.follow.frame >= 0))
+        followDone_ = params_.follow.id;                                // entra y no hay nada que cambiar: no vale para después
+    if (params_.follow.queue && followWaiting_ >= 0) enterFollowed();
+    const int followAt = followWaiting_ >= 0 ? params_.follow.frame : -1;
 
     float blockInPk[2] = { 0, 0 }, blockOutPk[2] = { 0, 0 };
     const double toneInc = 6.283185307179586 * (double) params_.toneHz / sr_;
@@ -975,6 +1030,7 @@ void Engine::processBlock (const float* inL, const float* inR, float* outL, floa
         const float ig = inGain_.next();
         const float rawL = inL[i] * ig, rawR = inR[i] * ig;             // volumen de entrada: antes que nada
 
+        if (i == followAt && followWaiting_ >= 0) enterFollowed();      // antes que el compás: un PLAY en espera arranca ya con él
         if (waitArmed_)
         {
             if (waitFrames_ <= 0) onBarEvent();
@@ -1066,7 +1122,7 @@ void Engine::processBlock (const float* inL, const float* inR, float* outL, floa
     uiCaptureMode_.store (captureMode_, std::memory_order_relaxed);
     uiPlayOn_.store (playOn_, std::memory_order_relaxed);
     uiActive_.store (activeBank_, std::memory_order_relaxed);
-    uiPending_.store (pendingBank_, std::memory_order_relaxed);
+    uiPending_.store (pendingBank_ < 0 && loopPlaying_ ? followWaiting_ : pendingBank_, std::memory_order_relaxed);
     uiRecording_.store (capturing_ ? recordingBank_ : -1, std::memory_order_relaxed);
     uiLoopPlaying_.store (loopPlaying_, std::memory_order_relaxed);
     uiBpm_.store ((float) tempo(), std::memory_order_relaxed);

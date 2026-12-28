@@ -99,6 +99,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout SingerLoopProcessor::createL
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { sl::ids::input, 2 }, "Volumen de entrada",
                                                        NormalisableRange<float> (-60.0f, 12.0f, 0.1f), 0.0f,
                                                        AudioParameterFloatAttributes().withLabel ("dB")));
+    layout.add (std::make_unique<AudioParameterBool> (ParameterID { sl::ids::section, 3 }, "Hasta el localizador", false));
+    layout.add (std::make_unique<AudioParameterBool> (ParameterID { sl::ids::scene, 3 }, "Seguir la escena", false));
     return layout;
 }
 
@@ -117,6 +119,9 @@ SingerLoopProcessor::SingerLoopProcessor()
     pVolume = apvts.getRawParameterValue (sl::ids::volume);
     pInput = apvts.getRawParameterValue (sl::ids::input);
     pTrigMode = apvts.getRawParameterValue (sl::ids::trigMode);
+    pSection = apvts.getRawParameterValue (sl::ids::section);
+    pScene = apvts.getRawParameterValue (sl::ids::scene);
+    live_.setSwitches (pSection, pScene);
     for (int i = 0; i < sl::kNumCommands; ++i)
     {
         pTrig[i] = apvts.getRawParameterValue (sl::ids::triggers[i]);
@@ -270,10 +275,11 @@ void SingerLoopProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
 
     double beat = 0.0;
     const auto host = readHost (beat);
+    live_.beforeBlock (host, beat, n, sr, p);
     engine_.processBlock (buffer.getReadPointer (0), buffer.getReadPointer (1),
                           buffer.getWritePointer (0), buffer.getWritePointer (1),
                           n, host, p, cmds, nc);
-    live_.afterBlock (host, beat, p.bars);
+    live_.afterBlock (host, beat, p.sectionBars > 0 ? p.sectionBars : p.bars);
 }
 
 // ------------------------------------------------------------------------------------------------ interfaz -> parámetros

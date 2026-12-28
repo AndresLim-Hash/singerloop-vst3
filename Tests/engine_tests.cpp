@@ -924,6 +924,125 @@ static void test_192k_long_loop()
     CHECK (m2.frames == 4800000);
 }
 
+// Dos loops de un compás (2 s) con valores constantes: A = 0,25 y B = rampa que dice en qué muestra va.
+static void loadPair (Bench& b)
+{
+    const int64_t n = 96000;
+    std::vector<float> a ((size_t) n, 0.25f), r ((size_t) n);
+    for (int64_t i = 0; i < n; ++i) r[(size_t) i] = 0.3f + (float) i * 1.0e-6f;
+    SlotMeta m; m.bars = 1; m.beats = 4; m.tempo = 120.0; m.sampleRate = 48000.0; m.frames = n;
+    CHECK (b.eng.loadSlot (0, a.data(), a.data(), m) && b.eng.loadSlot (1, r.data(), r.data(), m));
+    b.eng.restoreSelection (0, 3);
+    b.input = [] (int64_t) { return 0.0f; };
+}
+
+// Pide el loop de una escena que entra en la muestra `at`, bloque a bloque, como hace LiveInfo.
+static std::function<void (int64_t)> scene (Bench& b, uint32_t id, int slot, int64_t at)
+{
+    return [&b, id, slot, at] (int64_t p)
+    {
+        b.params.follow = { id, slot, at < p + 256 ? (int) std::max<int64_t> (0, at - p) : -1, at < p ? (double) (p - at) : 0.0, false };
+    };
+}
+
+static void test_section_length()
+{
+    std::printf ("[26] con SECCIÓN la toma mide los compases hasta el localizador, y sin él los elegidos\n");
+    for (int section : { 0, 3, 7 })
+    {
+        Bench b (48000.0);
+        b.params.bars = 2; b.params.sectionBars = section;
+        b.cmd (Command::Capture);
+        b.run (96000 * 9);
+        std::vector<float> L, R; SlotMeta m;
+        CHECK (b.eng.exportSlot (0, L, R, m));
+        const int want = section > 0 ? section : 2;
+        CHECK_MSG (m.bars == want && m.frames == 96000 * want && std::abs (m.beats - 4.0 * want) < 1e-9, "%d compases, %lld muestras", m.bars, (long long) m.frames);
+    }
+    Bench b (48000.0);
+    b.params.sectionBars = 60;                                          // 120 s
+    b.cmd (Command::Capture); b.run (100000);
+    EXPECT_STATUS (b, "TOO-LONG");
+}
+
+static void test_follow_scene()
+{
+    std::printf ("[27] el loop de la escena entra en su muestra exacta, una vez, y manda lo último que pide el usuario\n");
+    const auto at = [] (Bench& b, int64_t i) { return b.outL[(size_t) i]; };
+    {
+        Bench b (48000.0); loadPair (b);
+        b.host.playing = false; b.cmd (Command::PlayStop); b.run (1000);
+        b.host.playing = true;
+        const int64_t in = 123456;
+        b.run (60000, 256, scene (b, 1, 1, in));
+        EXPECT_STATUS (b, "SCENE-QUEUED");
+        auto s = b.eng.getSnapshot();
+        CHECK (s.pending == 1 && s.active == 0);
+        b.run (100000, 256, scene (b, 1, 1, in));                       // pasa por el final del ciclo de A: no se adelanta
+        EXPECT_STATUS (b, "LOOPING-B");
+        CHECK_MSG (std::fabs (at (b, in - 1) - 0.25f) < 1e-6f, "%f", at (b, in - 1));
+        CHECK_MSG (std::fabs (at (b, in + 1000) - (0.3f + 1000 * 1.0e-6f)) < 1e-6f, "%f", at (b, in + 1000));
+        // cumplida: elegir otro después no la repite
+        b.cmd (Command::SlotA); b.run (200000, 256, scene (b, 1, 1, in));
+        EXPECT_STATUS (b, "LOOPING-A");
+    }
+    {
+        // ya sonaba: no cambia nada, ni luego si el usuario elige otro
+        Bench b (48000.0); loadPair (b);
+        b.host.playing = false; b.cmd (Command::PlayStop); b.run (1000); b.host.playing = true;
+        b.run (20000, 256, scene (b, 5, 0, 10000));
+        EXPECT_STATUS (b, "LOOPING-A");
+        b.cmd (Command::SlotB); b.run (200000, 256, scene (b, 5, 0, 10000));
+        EXPECT_STATUS (b, "LOOPING-B");
+    }
+    {
+        // el aviso llega 5000 muestras tarde: se engancha por donde iría
+        Bench b (48000.0); loadPair (b);
+        b.host.playing = false; b.cmd (Command::PlayStop); b.run (25600); b.host.playing = true;
+        const int64_t in = 25600 - 5000;
+        b.run (25600, 256, scene (b, 2, 1, in));
+        CHECK_MSG (std::fabs (at (b, 30000) - (0.3f + (30000 - in) * 1.0e-6f)) < 2e-6f, "%f", at (b, 30000));
+        float jump = 0.0f; for (int64_t i = 25500; i < 26200; ++i) jump = std::max (jump, std::fabs (at (b, i + 1) - at (b, i)));
+        CHECK_MSG (jump < 0.01f, "salto %f", jump);
+    }
+    {
+        // cancelar, adelantar, elegir otro y anular
+        Bench b (48000.0); loadPair (b);
+        b.host.playing = false; b.cmd (Command::PlayStop); b.run (1000); b.host.playing = true;
+        b.run (5000, 256, scene (b, 1, 1, 90000)); b.cmd (Command::SlotA); b.run (1000, 256, scene (b, 1, 1, 90000));
+        EXPECT_STATUS (b, "QUEUE-CLEARED");
+        b.run (100000, 256, scene (b, 1, 1, 90000)); CHECK (b.eng.getSnapshot().active == 0);
+        const int64_t far = b.pos + 400000;
+        b.run (1000, 256, scene (b, 2, 1, far)); EXPECT_STATUS (b, "SCENE-QUEUED");
+        b.run (1000, 256, [&] (int64_t) { b.params.follow = { 3, -1, -1, 0.0, true }; }); EXPECT_STATUS (b, "LOOPING-A");
+        b.run (1000, 256, scene (b, 4, 1, far)); b.cmd (Command::NextBar); b.run (100000, 256, scene (b, 4, 1, far));
+        EXPECT_STATUS (b, "LOOPING-B");
+        b.cmd (Command::SlotA); b.run (400000, 256, scene (b, 4, 1, far));
+        EXPECT_STATUS (b, "LOOPING-A");
+        // sin saber cuándo: a la cola; slot vacío: nada
+        b.run (1000, 256, [&] (int64_t) { b.params.follow = { 5, 1, -1, 0.0, true }; }); EXPECT_STATUS (b, "SWITCH-QUEUED");
+        b.run (100000, 256, [&] (int64_t) { b.params.follow = { 5, 1, -1, 0.0, true }; }); EXPECT_STATUS (b, "LOOPING-B");
+        b.run (100000, 256, scene (b, 6, 2, b.pos + 5000)); EXPECT_STATUS (b, "LOOPING-B");
+    }
+    {
+        // parado: sólo lo elige. Con PLAY esperando al mismo compás, arranca ya con él
+        Bench b (48000.0); loadPair (b); b.run (1000);
+        b.run (20000, 256, scene (b, 1, 1, 10000)); EXPECT_STATUS (b, "SELECTED-B"); CHECK (std::fabs (at (b, 20000)) < 1e-6f);
+        b.cmd (Command::SlotA); b.run (1000, 256, scene (b, 1, 1, 10000)); b.cmd (Command::PlayStop);
+        b.run (100000, 256, scene (b, 2, 1, 96000)); EXPECT_STATUS (b, "LOOPING-B");
+        CHECK (std::fabs (at (b, 97000) - (0.3f + 1000 * 1.0e-6f)) < 2e-6f);
+    }
+    {
+        // se va a grabar encima de ese slot, o ya se está grabando: no se toca
+        Bench b (48000.0); loadPair (b);
+        b.host.playing = false; b.cmd (Command::PlayStop); b.run (1000); b.host.playing = true;
+        b.params.recSlot = 1; b.cmd (Command::Capture);
+        b.run (150000, 256, scene (b, 1, 1, 96000));
+        CHECK (b.eng.getSnapshot().recording == 1 && b.eng.getSnapshot().active == 0);
+        b.run (60000, 256, scene (b, 1, 1, 96000)); CHECK (b.eng.getSnapshot().hasLoop[1]);
+    }
+}
+
 int main()
 {
     test_capture_aligned_to_bar();
@@ -952,6 +1071,8 @@ int main()
     test_concurrent_state_access();
     test_wait_follows_host();
     test_192k_long_loop();
+    test_section_length();
+    test_follow_scene();
 
     std::printf ("\n%d comprobaciones, %d fallos\n", g_checks, g_failed);
     return g_failed == 0 ? 0 : 1;

@@ -34,7 +34,8 @@ enum class StatusCode : uint8_t
     Ready = 0, Preroll, Capturing, Looping, Stopped, Selected, TakeReady, SwitchQueued, SwapNextBar,
     Waiting, QueueCleared, Restored,
     // avisos
-    EmptySlot, RecSlot, ActiveSlot, NoLoop, NoPendingLoop, NoOtherLoop, Aborted, TooLong, SilentTake
+    EmptySlot, RecSlot, ActiveSlot, NoLoop, NoPendingLoop, NoOtherLoop, Aborted, TooLong, SilentTake,
+    SceneQueued                     // normal: el loop de la escena lanzada entrará con ella
 };
 
 enum class StatusKind { Ok, Warn, Error };
@@ -49,9 +50,21 @@ struct HostInfo
     double beatsIntoBar = 0.0;      // negras desde el inicio del compás, al principio del bloque
 };
 
+/** El loop de la escena que se ha lanzado en Live. Cada petición (`id`) se cumple una vez. */
+struct Follow
+{
+    uint32_t id = 0;
+    int slot = -1;                  // -1: nada que seguir
+    int frame = -1;                 // muestra de este bloque en que entra la escena; -1: todavía no
+    double late = 0.0;              // muestras que hace que entró, si el aviso llegó tarde: el loop se engancha por donde iría
+    bool queue = false;             // no se sabe cuándo entró: a la cola, como al pulsar su botón
+};
+
 struct Params
 {
     int bars = 1;                   // 1, 2, 4, 8, 16, 32
+    int sectionBars = 0;            // compases hasta el localizador siguiente; 0: los de `bars`
+    Follow follow;
     int recSlot = 0;                // 0..2
     bool autoFade = true;
     bool stretch = false;
@@ -115,6 +128,8 @@ public:
                        const HostInfo& host, const Params& params, const Command* cmds, int numCmds);
 
     Snapshot getSnapshot();                                      // los medidores devuelven el pico desde la última lectura
+    bool hasLoop (int slot) const { return slot >= 0 && slot < kSlots && slots_[slot].state.load (std::memory_order_acquire) == Ready; }
+    int playingSlot() const { return uiLoopPlaying_.load (std::memory_order_relaxed) ? uiActive_.load (std::memory_order_relaxed) : -1; }   // -1: ninguno
     int recordingSlot() const { return uiRecording_.load (std::memory_order_relaxed); }     // -1: no se graba
     static std::string statusText (const Snapshot& s);
     static StatusKind statusKindOf (StatusCode c);
@@ -154,6 +169,7 @@ private:
         bool stretching = false;
         int fadeLeft = 0;
         int fadeTotal = 0;
+        int inLeft = 0;                 // fundido de entrada, sólo si no empieza por el principio
         Stretcher st;
     };
 
@@ -171,6 +187,8 @@ private:
     void doPlayStop();
     void doPressSlot (int slot);
     void doNextBar();
+    void enterFollowed();
+    void dropFollow() { followDone_ = params_.follow.id; followWaiting_ = -1; }
 
     // --- máquina de estados (portada del .js)
     void beginCapture();
@@ -223,6 +241,8 @@ private:
     bool capturing_ = false;
     int captureMode_ = 0;
     bool playOn_ = false;
+    uint32_t followDone_ = 0;           // última petición cumplida o descartada
+    int followWaiting_ = -1;            // slot que espera a su escena
 
     bool waitArmed_ = false;
     int64_t waitFrames_ = 0;

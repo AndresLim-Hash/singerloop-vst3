@@ -32,6 +32,8 @@ struct FakeLive
         Message ("/ml/tuning").f (a4).s ("").send (link);
     }
     void scene (int index, const char* name) { Message ("/ml/scene").i (index).s (name).send (link); }
+    /** Escena lanzada que espera su turno. Sin argumentos: ninguna. */
+    void next (int index = -1, const char* name = "", float beat = -1.0f) { Message ("/ml/next").i (index).s (name).f (beat).send (link); }
     void locators (const std::vector<std::pair<float, const char*>>& all)
     {
         Message m ("/ml/sections");

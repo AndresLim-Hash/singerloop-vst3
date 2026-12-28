@@ -13,6 +13,8 @@ inline constexpr const char* stopMode  = "stopmode";    // AL PARAR: SILENCIO / 
 inline constexpr const char* tone      = "tone";        // TONO de prueba
 inline constexpr const char* volume    = "volume";      // Volumen (dB)
 inline constexpr const char* input     = "input";       // Volumen de entrada (dB), desde la 1.2
+inline constexpr const char* section   = "section";     // LOOP LENGTH hasta el localizador siguiente, desde la 1.4 (con MASTER LINK)
+inline constexpr const char* scene     = "scene";       // el loop sigue a la escena, desde la 1.4 (con MASTER LINK)
 inline constexpr const char* trigMode  = "trigmode";    // cómo se interpretan los botones mapeados desde el host
 
 // Botones: sirven para mapear un pad / tecla / CC de MIDI desde el DAW (en Live: Cmd/Ctrl+M).

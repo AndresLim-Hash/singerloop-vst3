@@ -7,7 +7,7 @@
   <img class="icono" src="../../Assets/icono_1024.png" alt="">
   <p class="bajada">Todo Singer Loop: montaje, cada control, control por MIDI, guardado, mensajes de STATUS y datos técnicos.</p>
   <img class="captura" src="capturas/sonando.png" alt="La ventana de Singer Loop">
-  <div class="pie"><span>Versión 1.3</span><span>¿Tienes prisa? Singer Loop — Guía rápida</span></div>
+  <div class="pie"><span>Versión 1.4</span><span>¿Tienes prisa? Singer Loop — Guía rápida</span></div>
 </section>
 <nav class="indice"><h2 id="indice">Contenido</h2><ol><!--INDICE--></ol></nav>
 
@@ -32,7 +32,7 @@ un compás y dura un número exacto de compases, así que el loop empalma solo. 
 
 <h2 class="cap" id="instalar"><span class="n">2</span>Instalar y actualizar</h2>
 <h3>Windows 10 y 11 (64 bits)</h3>
-<ol class="pasos"><li>Cierra tu DAW.</li><li>Abre <strong>Instalar Singer Loop 1.3.0.exe</strong> y elige qué instalar: VST3, CLAP, manuales y MASTER LINK.</li>
+<ol class="pasos"><li>Cierra tu DAW.</li><li>Abre <strong>Instalar Singer Loop 1.4.0.exe</strong> y elige qué instalar: VST3, CLAP, manuales y MASTER LINK.</li>
 <li>Abre el DAW y vuelve a escanear los plugins si no aparece.</li></ol>
 <table><thead><tr><th>Qué</th><th>Dónde queda</th></tr></thead><tbody>
 <tr><td class="m">VST3</td><td>C:\Program Files\Common Files\VST3\Blackpanda</td></tr>
@@ -67,13 +67,13 @@ un compás y dura un número exacto de compases, así que el loop empalma solo. 
 
 <h2 class="cap" id="ventana"><span class="n">4</span>La ventana</h2>
 <figure class="anotada compacta"><img src="capturas/en_cola.png" alt="La ventana con un cambio en cola">
-<!--MARCAS midi:1 help:2 inMeter:3 status:4 slot0:5 wave0:6 bars:7 recslot:8 capture:9 playstop:10 nextbar:11 stopmode:12 autofade:13 stretch:14 input:15 volume:16 tone:17-->
+<!--MARCAS midi:1 help:2 inMeter:3 status:4 slot0:5 wave0:6 bars:7 recslot:8 capture:9 playstop:10 nextbar:11 stopmode:12 autofade:13 stretch:14 input:15 volume:16 tone:17 section:18 scene:19-->
 <figcaption>El loop A suena y otro espera en cola: su botón y NEXT BAR parpadean.</figcaption></figure>
 <ul class="leyenda">
 <li><b class="k">1</b>Panel MIDI</li><li><b class="k">2</b>Ayuda, tour y manuales</li><li><b class="k">3</b>Medidores de entrada y salida</li><li><b class="k">4</b>STATUS y su explicación</li>
 <li><b class="k">5</b>Botones A, B y C</li><li><b class="k">6</b>Onda, compases y cursor</li><li><b class="k">7</b>LOOP LENGTH</li><li><b class="k">8</b>REC SLOT</li>
 <li><b class="k">9</b>CAPTURE</li><li><b class="k">10</b>PLAY / STOP</li><li><b class="k">11</b>NEXT BAR</li><li><b class="k">12</b>AL PARAR</li>
-<li><b class="k">13</b>AUTO FADE</li><li><b class="k">14</b>TIME STRETCH</li><li><b class="k">15</b>Volumen de entrada</li><li><b class="k">16</b>Volumen de salida</li><li><b class="k">17</b>TONO</li></ul>
+<li><b class="k">13</b>AUTO FADE</li><li><b class="k">14</b>TIME STRETCH</li><li><b class="k">15</b>Volumen de entrada</li><li><b class="k">16</b>Volumen de salida</li><li><b class="k">17</b>TONO</li><li><b class="k">18</b>SECCIÓN</li><li><b class="k">19</b>SEGUIR ESCENA</li></ul>
 <p>Arrastra la esquina inferior derecha para cambiar el tamaño, del 60 al 200 %. Se guarda con el proyecto.</p>
 <h3>Lo que dicen los colores</h3>
 <table><thead><tr><th>Ves</th><th>Significa</th></tr></thead><tbody>
@@ -86,6 +86,7 @@ un compás y dura un número exacto de compases, así que el loop empalma solo. 
 <figure><img src="capturas/grabando.png" alt="Grabando en el slot A"><figcaption>Grabando cuatro compases en el slot A.</figcaption></figure>
 <table class="ref"><tbody>
 <tr><td>LOOP LENGTH</td><td>Compases de la próxima captura: 1, 2, 4, 8, 16 o 32. El tope son 118 segundos; si no caben, STATUS dice TOO-LONG y no graba.</td></tr>
+<tr><td>SECCIÓN</td><td>Con MASTER LINK, la captura dura hasta el localizador siguiente de Live (capítulo 11). Apagado, manda el número.</td></tr>
 <tr><td>REC SLOT</td><td>Dónde se graba. Si ya tenía un loop, la captura lo sustituye. El que está sonando no se puede pisar.</td></tr>
 <tr><td>CAPTURE</td><td>Espera al próximo compás y graba. Otro clic cancela.</td></tr>
 </tbody></table>
@@ -117,6 +118,8 @@ un compás y dura un número exacto de compases, así que el loop empalma solo. 
 <p>Cada loop recuerda a qué tempo se grabó; lo ves junto a su botón. Con TIME STRETCH encendido, el loop sigue el tempo actual sin cambiar el tono, y el panel muestra la velocidad: ×1.05 es un 5 % más rápido. Apagado, suena tal cual se grabó.</p>
 <ul><li>Funciona entre ×0.25 y ×4. Cuanto más cerca de ×1, mejor suena; los cambios grandes ablandan los golpes.</li>
 <li>Si el tempo no ha cambiado, el audio pasa intacto.</li></ul>
+<h3>SEGUIR ESCENA</h3>
+<p>Con MASTER LINK, el loop cambia con la escena que lanzas en Live. Está en el capítulo 11.</p>
 
 <h2 class="cap" id="salida"><span class="n">8</span>Niveles y medidores</h2>
 <table class="ref"><tbody>
@@ -165,6 +168,20 @@ un compás y dura un número exacto de compases, así que el loop empalma solo. 
 <tr><td>TONO</td><td>Da la tónica del proyecto, con su afinación, para que el cantante coja el tono. El botón dice cuál es. Con el modo Escala apagado, vuelve a los 220 Hz.</td></tr>
 </tbody></table>
 <p>Los datos se toman durante la captura y se guardan con el proyecto: se siguen viendo aunque quites MASTER LINK. Con el DAW parado solo se guarda la tonalidad. Los loops grabados antes de la 1.3 siguen como estaban; para ver sus datos hay que volver a grabarlos.</p>
+<h3>SECCIÓN: grabar hasta el localizador siguiente</h3>
+<p>Pon un localizador donde empieza cada parte del Arrangement, enciende <span class="ctl">SECCIÓN</span> y pulsa CAPTURE en cualquier punto. La toma empieza en el próximo compás y acaba en el localizador siguiente. Encima lees cuánto duraría ahora: «8 compases, hasta Estribillo».</p>
+<ul><li>Siempre son compases enteros. Si un localizador no cae en el compás, se redondea al más cercano.</li>
+<li>Vale el número de LOOP LENGTH, y el rótulo lo dice en amarillo, si no hay localizador delante, si Live está parado, si suenan clips de Session o si falta MASTER LINK.</li>
+<li>Si la sección pasa de 118 segundos, no se graba (TOO-LONG): apaga SECCIÓN y elige menos compases.</li></ul>
+<h3>SEGUIR ESCENA: el loop cambia con la escena</h3>
+<figure><img src="capturas/escena.png" alt="El loop del estribillo espera a que entre su escena"><figcaption>La escena «Estribillo» está lanzada: su loop espera en cola y entra con ella.</figcaption></figure>
+<ol class="pasos"><li>Pon nombre a tus escenas y graba un loop mientras suena cada una.</li>
+<li>Enciende <span class="ctl">SEGUIR ESCENA</span>. <span class="res">Lo que suena en ese momento no cambia.</span></li>
+<li>Lanza otra escena. <span class="res">STATUS dice SCENE-QUEUED y su loop entra a la vez que ella, desde el principio.</span></li></ol>
+<ul><li>Si la escena no tiene loop, sigue el que suena. Si dos loops son de la misma, entra el primero, de A a C.</li>
+<li>Manda lo último que pidas: con uno en cola, pulsa el loop que suena para quedarte en él, u otro para cambiar.</li>
+<li>Con el loop parado no arranca nada: solo queda elegido para PLAY.</li>
+<li>Si la cuantización global de Live está en None, no hay aviso previo: el loop queda en cola y entra al acabar el ciclo.</li></ul>
 
 <h2 class="cap" id="status"><span class="n">12</span>Mensajes de STATUS</h2>
 <p>Verde: todo va bien. Naranja: un aviso.</p>
@@ -172,7 +189,7 @@ un compás y dura un número exacto de compases, así que el loop empalma solo. 
 <tr><td>READY</td><td>Listo, sin loops todavía</td></tr><tr><td>PREROLL:1.7s</td><td>Faltan 1,7 s para empezar a grabar</td></tr><tr><td>CAPTURING-A:40%</td><td>Grabando en A</td></tr>
 <tr><td>LOOPING-A</td><td>Suena A</td></tr><tr><td>STOPPED-A</td><td>A está parado</td></tr><tr><td>SELECTED-B</td><td>B sonará al pulsar PLAY</td></tr>
 <tr><td>TAKE-READY</td><td>La toma nueva espera a que acabe el ciclo</td></tr><tr><td>SWITCH-QUEUED</td><td>Cambio en cola</td></tr><tr><td>SWAP-NEXT-BAR</td><td>El cambio entra en el próximo compás</td></tr>
-<tr><td>WAITING</td><td>PLAY pulsado: espera al próximo compás</td></tr><tr><td>QUEUE-CLEARED</td><td>Cambio cancelado</td></tr><tr><td>RESTORED:ABC</td><td>Loops recuperados del proyecto</td></tr>
+<tr><td>SCENE-QUEUED</td><td>El loop de la escena lanzada en Live entrará con ella</td></tr><tr><td>WAITING</td><td>PLAY pulsado: espera al próximo compás</td></tr><tr><td>QUEUE-CLEARED</td><td>Cambio cancelado</td></tr><tr><td>RESTORED:ABC</td><td>Loops recuperados del proyecto</td></tr>
 <tr><td>EMPTY-B</td><td>Aviso: B está vacío</td></tr><tr><td>REC-A</td><td>Aviso: A se está grabando</td></tr><tr><td>ACTIVE-SLOT</td><td>Aviso: no se puede grabar sobre el loop que suena</td></tr>
 <tr><td>NO-LOOP</td><td>Aviso: no hay nada que reproducir</td></tr><tr><td>NO-PENDING-LOOP</td><td>Aviso: NEXT BAR sin nada en cola</td></tr>
 <tr><td>ABORTED</td><td>Captura cancelada</td></tr><tr><td>TOO-LONG</td><td>Aviso: más de 118 segundos</td></tr><tr><td>AVISO:TOMA-SIN-AUDIO</td><td>La toma es silencio: revisa la entrada</td></tr>
@@ -188,6 +205,7 @@ un compás y dura un número exacto de compases, así que el loop empalma solo. 
 <tr><td>El loop no encaja con el proyecto</td><td>El loop va por libre a propósito. Para alinearlo, STOP y PLAY con el DAW en marcha: entra en el próximo compás.</td></tr>
 <tr><td>El texto se ve borroso en Live</td><td>Clic derecho en el título del plugin, en la cadena de efectos, y desactiva <em>Ventana Auto-Scale del Plug-In</em>. Quítalo y vuelve a cargarlo.</td></tr>
 <tr><td>No sale la tonalidad ni el nombre de la sección</td><td>MASTER LINK tiene que estar en el proyecto y el modo Escala de Live, encendido. El nombre es el de la escena o el localizador: ponles uno.</td></tr>
+<tr><td>SEGUIR ESCENA no cambia de loop</td><td>El loop tiene que haberse grabado con esa escena sonando, y llevar su nombre. Si has cambiado el nombre de la escena, vuelve a grabarlo.</td></tr>
 <tr><td>El tour se abre solo</td><td>Marca «No volver a abrir este tour solo» en el propio tour.</td></tr>
 </tbody></table>
 

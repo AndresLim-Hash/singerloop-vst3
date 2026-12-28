@@ -60,10 +60,13 @@ int main (int, char** argv)
     run (*a, ha, 5.0, true);
     juce::MemoryBlock state; a->getStateInformation (state);
     std::printf ("estado de la version antigua: %d bytes\n", (int) state.getSize());
+    for (auto* n : { "Hasta el localizador", "Seguir la escena" }) if (auto* q = param (*b, n)) q->setValue (1.0f);
     param (*b, "Volumen de entrada")->setValue (0.2f);      // un proyecto antiguo no lo trae: debe volver a 0 dB
     run (*b, hb, 0.1, false);
     b->setStateInformation (state.getData(), (int) state.getSize());
     const float before = run (*b, hb, 0.5, false);
+    for (auto* n : { "Hasta el localizador", "Seguir la escena" })
+        if (param (*b, n) == nullptr || param (*b, n)->getValue() > 0.0f) { ++bad; std::printf ("[FAIL] %s no queda apagado\n", n); }
     if (std::abs (param (*b, "Volumen")->getValue() - 0.5f) > 0.01f) { ++bad; std::printf ("[FAIL] volumen\n"); }
     if (std::abs (param (*b, "Volumen de entrada")->getValue() - 60.0f / 72.0f) > 0.002f) { ++bad; std::printf ("[FAIL] volumen de entrada %f\n", param (*b, "Volumen de entrada")->getValue()); }
     param (*b, "Volumen")->setValue (0.909f);

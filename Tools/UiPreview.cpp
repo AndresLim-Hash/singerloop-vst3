@@ -1,6 +1,7 @@
 // Pruebas del plugin entero (procesador + ventana) y capturas.   SingerLoopUiPreview <carpeta>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <iostream>
+#include <thread>
 #include "PluginEditor.h"
 #include "../Tests/FakeLive.h"
 
@@ -314,13 +315,100 @@ int main (int argc, char** argv)
         CHECK (z.p.live().loop (1).section.isEmpty() && z.p.live().loop (1).chords.empty());
     }
 
+    // SECCIÓN: hasta el localizador siguiente. 100 BPM: un compás son 2,4 s
+    {
+        Rig z; z.prepare();
+        FakeLive live (z.p.live().receiver());
+        using W = sl::SectionPlan;
+        const auto keep = [&] { live.key (0, 0, ""); };                 // sigue ahí
+        const auto run = [&] (double s) { while (s > 0.0) { keep(); z.run (std::min (s, 2.0)); s -= 2.0; } };
+        const auto take = [&] (int slot, double from, double seconds)
+        {
+            z.host.beat = from; z.set (sl::ids::recSlot, (float) slot); z.click (sl::Command::Capture); run (seconds);
+            std::vector<float> a, b; sl::SlotMeta m; return z.p.engine().exportSlot (slot, a, b, m) ? m.bars : -1;
+        };
+        z.set (sl::ids::bars, 1);
+        live.scene (-1, ""); live.locators ({ { 40.0f, "Final" }, { 0.0f, "Intro" }, { 16.0f, "Estrofa" }, { 29.0f, "Puente" } });     // sin orden, y uno fuera del compás
+        run (0.2);
+        CHECK (z.p.live().sectionPlan().why == W::off && take (0, 2.0, 8.0) == 2);                  // apagado: el número
+        z.set (sl::ids::section, 1.0f);
+        z.host.beat = 2.0; run (0.2);
+        auto plan = z.p.live().sectionPlan();
+        CHECK (plan.why == W::ok && plan.bars == 3 && plan.until == "Estrofa");
+        z.click (sl::Command::PlayStop); run (0.1);
+        CHECK (take (0, 2.0, 1.2 + 7.2 + 0.5) == 3);
+        CHECK (z.p.live().loop (0).section == "Intro" && std::abs (z.p.live().loop (0).beats - 12.0) < 0.01);
+        CHECK (take (1, 14.0, 1.2 + 7.2 + 0.5) == 3);                                               // 29 cae en el compás 28; justo en el localizador, cuenta el siguiente
+        CHECK (z.p.live().loop (1).section == "Estrofa");
+        z.host.beat = 38.0; run (0.2);
+        CHECK (z.p.live().sectionPlan().why == W::noLocator && take (2, 38.0, 1.2 + 4.8 + 0.5) == 2);    // nada delante: el número
+        live.scene (0, "Tema"); run (0.2); CHECK (z.p.live().sectionPlan().why == W::session);
+        live.scene (-1, ""); z.host.playing = false; run (0.2); CHECK (z.p.live().sectionPlan().why == W::stopped);
+        z.host.playing = true; z.host.beat = 2.0; run (0.2);
+        {
+            auto e = open (z); e->refreshNow (true); save (*e, "seccion");
+            CHECK (byId (*e, sl::ids::section) != nullptr);
+        }
+    }
+
+    // SEGUIR ESCENA
+    {
+        Rig z; z.prepare();
+        FakeLive live (z.p.live().receiver());
+        const auto run = [&] (double s) { while (s > 0.0) { live.key (0, 0, ""); z.run (std::min (s, 2.0)); s -= 2.0; } };
+        const auto to = [&] (double beat) { while (z.host.beat < beat - 1.0e-6) run (512.0 / 48000.0); };
+        z.set (sl::ids::bars, 0);
+        live.locators ({}); live.next(); run (0.1);
+        const char* const scenes[] = { "Estrofa", "Estribillo", "" };
+        for (int i = 0; i < 3; ++i)
+        {
+            live.scene (i, scenes[i]); z.tune = i;
+            z.host.beat = 2.0; z.set (sl::ids::recSlot, (float) i); z.click (sl::Command::Capture); run (1.2 + 2.4 + 2.6);
+        }
+        CHECK (z.status() == "LOOPING-C" && z.p.live().loop (2).section == "Escena 3");
+        // apagado: nada
+        live.scene (0, "Estrofa"); run (3.0); CHECK (z.status() == "LOOPING-C");
+        // al encenderlo, lo que suena se queda
+        z.set (sl::ids::scene, 1.0f); run (3.0); CHECK (z.status() == "LOOPING-C");
+        // anunciada: espera a su pulso, sin cambiar al acabar el ciclo, y entra en él
+        z.host.beat = 0.5; live.next (1, "Estribillo", 12.0f); to (3.0);
+        CHECK (z.status() == "SCENE-QUEUED");
+        { auto e = open (z); e->refreshNow (true); save (*e, "escena"); }
+        to (11.4); CHECK (z.p.engine().playingSlot() == 2);
+        to (11.9); live.next(); run (0.02); CHECK (z.p.engine().playingSlot() == 2);                 // Live la da por lanzada un momento antes
+        to (12.1); CHECK (z.status() == "LOOPING-B");
+        live.scene (1, "Estribillo"); run (0.3); CHECK (z.status() == "LOOPING-B");
+        // la fase: el loop empezó en el pulso 12
+        to (13.0); { const float ph = z.p.engine().getSnapshot().phase[1]; CHECK (std::abs (ph - (float) ((z.host.beat - 12.0) / 4.0)) < 0.004f); }
+        // anulada a tiempo
+        live.next (0, "Estrofa", 24.0f); to (16.0); CHECK (z.status() == "SCENE-QUEUED"); live.next(); to (25.0); CHECK (z.status() == "LOOPING-B");
+        // el usuario se queda con el que suena: la escena entra y no se lo quita
+        live.next (0, "Estrofa", 32.0f); to (28.0); z.click (sl::Command::SlotB); to (32.1); live.next(); live.scene (0, "Estrofa"); run (6.0); CHECK (z.status() == "LOOPING-B" || z.status() == "QUEUE-CLEARED"); CHECK (z.p.engine().playingSlot() == 1);
+        // sin aviso (dispositivo antiguo o cuantización apagada): a la cola
+        live.scene (2, ""); run (0.15); CHECK (z.status() == "SWITCH-QUEUED"); run (2.6); CHECK (z.status() == "LOOPING-C");
+        // escena sin loop: sigue el que suena
+        live.scene (7, "Outro"); run (3.0); CHECK (z.status() == "LOOPING-C");
+        // parado: lo elige sin sonar
+        z.click (sl::Command::PlayStop); run (0.3); live.scene (0, "Estrofa"); run (0.3); CHECK (z.status() == "SELECTED-A" && z.p.engine().playingSlot() == -1);
+        z.click (sl::Command::PlayStop); run (3.0); CHECK (z.status() == "LOOPING-A");
+        // MASTER LINK desaparece con una escena en cola: no se queda esperando
+        live.next (1, "Estribillo", (float) (std::floor (z.host.beat) + 400.0)); run (0.2); CHECK (z.status() == "SCENE-QUEUED");
+        std::this_thread::sleep_for (std::chrono::milliseconds (3100)); z.run (0.2); CHECK (z.status() == "LOOPING-A");
+        // los dos interruptores se guardan con el proyecto
+        z.set (sl::ids::section, 1.0f);
+        juce::MemoryBlock st; z.p.getStateInformation (st);
+        Rig y; y.p.setStateInformation (st.getData(), (int) st.getSize());
+        CHECK (y.p.apvts.getRawParameterValue (sl::ids::scene)->load() > 0.5f && y.p.apvts.getRawParameterValue (sl::ids::section)->load() > 0.5f);
+        y.p.setStateInformation (one.getData(), (int) one.getSize());
+    }
+
     // tour y guías: cada paso señala algo visible y el bocadillo no lo tapa ni se sale
     {
         auto e = open (r);
         e->setSize (1000, 600);
         e->startTour (true);
         checkGuide (*e, "tour");
-        for (int i : { 0, 3, 4, 9 }) { e->guide().showStep (i); save (*e, "tour_" + juce::String (i + 1)); }
+        for (int i : { 0, 3, 4, 9, 12, 13 }) { e->guide().showStep (i); save (*e, "tour_" + juce::String (i + 1)); }
         for (int s = 0; s < SingerLoopEditor::numSections; ++s) { e->startSectionGuide (s); checkGuide (*e, "seccion " + juce::String (s)); }
         e->startSectionGuide (SingerLoopEditor::secMidi); save (*e, "guia_midi");
         e->guide().stop();

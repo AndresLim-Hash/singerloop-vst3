@@ -70,7 +70,8 @@ juce::String meaningOf (const sl::Snapshot& s)
         case C::NoPendingLoop: return u8 ("No hay ningún cambio en cola.");
         case C::NoOtherLoop:   return u8 ("No hay otro loop al que cambiar.");
         case C::Aborted:       return u8 ("Captura cancelada: ese slot queda vacío.");
-        case C::TooLong:       return u8 ("No caben tantos compases a este tempo (máximo 118 s). Baja LOOP LENGTH.");
+        case C::TooLong:       return u8 ("No caben tantos compases a este tempo (máximo 118 s). Baja LOOP LENGTH o apaga SECCIÓN.");
+        case C::SceneQueued:   return u8 ("El loop ") + letter + u8 (" entra con la escena lanzada en Live. NEXT BAR lo adelanta.");
         case C::SilentTake:    return u8 ("La toma no tiene audio: revisa la entrada de la pista (Audio From).");
     }
     return {};
@@ -87,6 +88,9 @@ public:
         : proc (p),
           bars (p.apvts, sl::ids::bars, { "1", "2", "4", "8", "16", "32" }, { Theme::accent2 },
                 u8 ("LOOP LENGTH: compases que dura la próxima captura.")),
+          toLocator (p.apvts, sl::ids::section, u8 ("SECCIÓN"),
+                   u8 ("SECCIÓN: la captura dura hasta el localizador siguiente de Live, redondeando a compases enteros. Necesita MASTER LINK y el Arrangement en marcha. "
+                       "Si no hay localizador delante, vale el número elegido."), Theme::accent2),
           recSlot (p.apvts, sl::ids::recSlot, { "A", "B", "C" }, { slotColour (0), slotColour (1), slotColour (2) },
                    u8 ("REC SLOT: dónde se graba la próxima captura. El loop que está sonando no se puede pisar.")),
           stopMode (p.apvts, sl::ids::stopMode, { "SILENCIO", "MAIN" }, { Theme::good },
@@ -95,6 +99,9 @@ public:
                     u8 ("AUTO FADE: fundido de 8 ms al entrar, al salir y en cada vuelta del loop. Evita clics en el empalme."), Theme::violet),
           stretch (p.apvts, sl::ids::stretch, "TIME STRETCH",
                    u8 ("TIME STRETCH: el loop sigue el tempo del proyecto sin cambiar de tono. Apagado, suena a su velocidad original."), Theme::violet),
+          followScene (p.apvts, sl::ids::scene, "SEGUIR ESCENA",
+                 u8 ("SEGUIR ESCENA: al lanzar una escena en Live, entra con ella el loop que grabaste en esa escena. Si no hay ninguno, sigue el que suena. "
+                     "Con el loop parado, solo lo elige. Necesita MASTER LINK."), Theme::violet),
           tone (p.apvts, sl::ids::tone, "TONO",
                 u8 ("TONO de prueba: seno de 220 Hz a -14 dB. Sirve para comprobar los auriculares y la grabación. Con MASTER LINK en Live, da la tónica del proyecto. Al abrir el proyecto siempre está apagado."), Theme::warning),
           input (p.apvts, sl::ids::input, "Entrada", u8 ("Volumen de lo que entra, de -60 a +12 dB. Cambia lo que se graba. Los loops ya grabados no cambian. Doble clic: 0 dB."), Theme::accent),
@@ -144,7 +151,8 @@ public:
 
         // grabar
         const int rx = rRecord.getX() + 12;
-        put (bars, sl::ids::bars, R (rx, 458, 224, 28));
+        put (bars, sl::ids::bars, R (rx, 458, 152, 28));
+        put (toLocator, sl::ids::section, R (rx + 156, 458, 72, 28));
         put (recSlot, sl::ids::recSlot, R (rx + 240, 458, 112, 28));
         capture.setFontSize (19.0f);
         capture.setTooltip (u8 ("CAPTURE: espera al próximo compás y graba. Púlsalo otra vez para cancelar."));
@@ -164,8 +172,9 @@ public:
         put (stopMode, sl::ids::stopMode, R (px, 546, 226, 30));
 
         // loop
-        put (autoFade, sl::ids::autoFade, R (rLoop.getX() + 12, 442, 126, 32));
-        put (stretch, sl::ids::stretch, R (rLoop.getX() + 12, 482, 126, 32));
+        put (autoFade, sl::ids::autoFade, R (rLoop.getX() + 12, 440, 126, 27));
+        put (stretch, sl::ids::stretch, R (rLoop.getX() + 12, 472, 126, 27));
+        put (followScene, sl::ids::scene, R (rLoop.getX() + 12, 504, 126, 27));
 
         // niveles
         put (input, sl::ids::input, R (rOutput.getX() + 10, 440, 76, 98));
@@ -238,11 +247,11 @@ public:
             text (g, info.detail, R (x, y + 33, 104, 16), Theme::font (11.5f), Theme::dim);
             text (g, info.state, R (x, y + 53, 104, 16), Theme::caps (10.5f), info.stateColour);
         }
-        text (g, "LOOP LENGTH (compases)", R (rRecord.getX() + 12, 440, 200, 15), Theme::font (11.5f), Theme::dim);
+        text (g, lengthText, R (rRecord.getX() + 12, 440, 228, 15), Theme::font (11.5f), lengthColour);
         text (g, "REC SLOT", R (rRecord.getX() + 252, 440, 100, 15), Theme::font (11.5f), Theme::dim);
         text (g, "AL PARAR, el cantante oye", R (rPlay.getX() + 12, 526, 220, 15), Theme::font (11.5f), Theme::dim);
-        text (g, "Velocidad", R (rLoop.getX() + 12, 526, 126, 15), Theme::font (11.5f), Theme::dim);
-        text (g, speedText, R (rLoop.getX() + 12, 544, 126, 28), Theme::font (20.0f, true), stretching ? Theme::violet : Theme::dim);
+        text (g, "Velocidad", R (rLoop.getX() + 12, 537, 126, 15), Theme::font (11.5f), Theme::dim);
+        text (g, speedText, R (rLoop.getX() + 12, 552, 126, 26), Theme::font (20.0f, true), stretching ? Theme::violet : Theme::dim);
     }
 
     void refresh (const sl::Snapshot& s, bool blink)
@@ -252,6 +261,7 @@ public:
         {
             liveVersion = v;
             projectKey = proc.live().projectKey();
+            plan = proc.live().sectionPlan();
             const auto tonic = proc.live().tonic();
             tone.setButtonText (tonic.isEmpty() ? juce::String ("TONO") : u8 ("TONO \xc2\xb7 ") + tonic);
             for (int i = 0; i < sl::kSlots; ++i)
@@ -297,6 +307,11 @@ public:
         inMeter.setLevels (s.inPeak[0], s.inPeak[1]);
         outMeter.setLevels (s.outPeak[0], s.outPeak[1]);
 
+        if (const auto [t, c] = describe (plan, s); t != lengthText || c != lengthColour)
+        {
+            lengthText = t; lengthColour = c;
+            repaint (rRecord);
+        }
         const auto speed = s.stretchOn ? u8 ("\xc3\x97") + juce::String (s.speed, 2) : juce::String ("Original");
         if (next != slotInfo || speed != speedText || std::abs (s.bpm - bpm) > 0.004 || s.haveTempo != haveTempo)
         {
@@ -371,6 +386,10 @@ public:
         s.push_back ({ "En Ableton Live, con MASTER LINK", u8 ("Pon el dispositivo MASTER LINK en una pista MIDI. Cada loop llevará el nombre de su escena o localizador, su tonalidad "
                        "y sus acordes, y TONO dará la tónica del proyecto. Hace falta Max for Live."),
                        areas ({ "wave0" }), {}, {}, {} });
+        s.push_back ({ u8 ("Grabar una sección entera"), u8 ("Con MASTER LINK, SECCIÓN hace que la captura dure hasta el localizador siguiente del Arrangement, en compases enteros. Viene apagado."),
+                       areas ({ sl::ids::section }), {}, u8 ("pon un localizador donde empieza cada parte."), {} });
+        s.push_back ({ "El loop sigue a la escena", u8 ("Con MASTER LINK, SEGUIR ESCENA hace que, al lanzar una escena en Live, entre con ella el loop que grabaste ahí. Viene apagado."),
+                       areas ({ sl::ids::scene }), {}, u8 ("graba un loop en cada escena."), {} });
         s.push_back ({ "Todo listo", u8 ("Los tres loops se guardan dentro de tu proyecto. Este botón vuelve a abrir el tour, las guías y los manuales en PDF."),
                        areas ({ "help" }), {}, {}, {} });
         guide.start (std::move (s), "Tour de Singer Loop", Theme::accent, automatic);
@@ -409,6 +428,8 @@ public:
                 break;
             case secRecord:
                 add ("LOOP LENGTH", "De 1 a 32 compases, con un máximo de 118 segundos.", areas ({ sl::ids::bars }), "", "4 u 8 compases.");
+                add ("SECCIÓN", "Con MASTER LINK y el Arrangement en marcha, graba hasta el localizador siguiente, en compases enteros. Encima lees cuántos serían ahora. "
+                     "Si no hay localizador delante, vale el número.", areas ({ sl::ids::section }), "", "pon un localizador donde empieza cada parte.");
                 add ("REC SLOT", "Dónde se graba. El loop que suena está protegido: para grabar encima, páralo antes.", areas ({ sl::ids::recSlot }));
                 add ("CAPTURE", "Parpadea mientras espera al compás y se queda rojo grabando. Con el DAW parado cuenta un compás de espera. "
                      "Si ya sonaba otro loop, la toma nueva queda en cola.", areas ({ "capture" }));
@@ -422,6 +443,8 @@ public:
                 add ("AUTO FADE", "Un fundido de 8 ms en cada vuelta. Apágalo solo si el loop empalma perfecto y notas el fundido.", areas ({ sl::ids::autoFade }), "", "encendido.");
                 add ("TIME STRETCH", "Estira o encoge el loop para seguir el tempo actual, sin cambiar el tono. Debajo ves la velocidad.", areas ({ sl::ids::stretch }), "",
                      "enciéndelo solo si cambias el tempo después de grabar.");
+                add ("SEGUIR ESCENA", "Con MASTER LINK, al lanzar una escena en Live entra con ella el loop que grabaste en esa escena. Si no tiene loop, sigue el que suena. "
+                     "Pulsa A, B o C para elegir tú: manda lo último que pidas.", areas ({ sl::ids::scene }), "graba un loop en cada escena y lánzalas.");
                 break;
             case secOutput:
                 add ("Entrada", "Sube o baja lo que entra antes de grabarlo. Los loops ya grabados no cambian. Doble clic vuelve a 0 dB.", areas ({ sl::ids::input }),
@@ -460,6 +483,27 @@ private:
     {
         return { u8 ("Dónde se pone"), u8 ("En una pista de audio propia. En Ableton Live: Audio From = Main, Monitor = In y Audio To = la salida de los auriculares del cantante. "
                  "No la mandes al Main: el plugin se grabaría a sí mismo."), {}, {}, {}, {} };
+    }
+
+    /** El rótulo de LOOP LENGTH: con SECCIÓN, lo que se grabaría ahora y por qué. */
+    static std::pair<juce::String, juce::Colour> describe (const sl::SectionPlan& p, const sl::Snapshot& s)
+    {
+        using P = sl::SectionPlan;
+        switch (p.why)
+        {
+            case P::off:       break;
+            case P::noLink:    return { u8 ("Sin MASTER LINK: vale el número"), Theme::warning };
+            case P::stopped:   return { u8 ("Con Live parado: vale el número"), Theme::warning };
+            case P::session:   return { u8 ("Suena Session: vale el número"), Theme::warning };
+            case P::noLocator: return { u8 ("Sin localizador delante: vale el número"), Theme::warning };
+            case P::ok:
+            {
+                const auto n = juce::String (p.bars) + (p.bars == 1 ? u8 (" compás") : juce::String (" compases"));
+                if (p.beats * 60.0 / std::max (20.0, s.bpm) > sl::kMaxCaptureSeconds) return { n + u8 (": no caben (máx. 118 s)"), Theme::warning };
+                return { n + (p.until.isEmpty() ? juce::String (", hasta el localizador") : ", hasta " + p.until), Theme::accent2 };
+            }
+        }
+        return { "LOOP LENGTH (compases)", Theme::dim };
     }
 
     static juce::String waveTip (const sl::LoopInfo& info, bool otherKey)
@@ -538,8 +582,10 @@ private:
     juce::TextButton midiButton, helpButton;
     MeterBar inMeter { Theme::dim }, outMeter { Theme::good };
     StatusDisplay status;
-    Segments bars, recSlot, stopMode;
-    ParamButton autoFade, stretch, tone;
+    Segments bars;
+    ParamButton toLocator;
+    Segments recSlot, stopMode;
+    ParamButton autoFade, stretch, followScene, tone;
     Knob input, volume;
     std::array<WaveView, 3> waves;
     std::array<BigButton, 3> slotButton;
@@ -548,7 +594,9 @@ private:
 
     std::array<SlotInfo, 3> slotInfo;
     std::array<juce::String, 3> liveSection;
-    juce::String projectKey;
+    juce::String projectKey, lengthText { "LOOP LENGTH (compases)" };
+    juce::Colour lengthColour = Theme::dim;
+    sl::SectionPlan plan;
     uint32_t liveVersion = 0;
     juce::String speedText = "Original";
     bool stretching = false, haveTempo = false;

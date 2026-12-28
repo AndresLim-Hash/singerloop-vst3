@@ -1,4 +1,4 @@
-# Singer Loop 1.3.0
+# Singer Loop 1.4.0
 
 Efecto de audio que graba compases del proyecto en tres huecos (A, B y C) y los reproduce en bucle para el cantante, con independencia del transporte del DAW. Formatos: **VST3** y **CLAP** en Windows; **VST3**, **CLAP** y **AU** en macOS.
 
@@ -6,7 +6,7 @@ Las guías de uso están en `docs/manual/` (rápida y completa, en PDF). El plug
 
 ## Con Ableton Live: MASTER LINK
 
-Con el dispositivo de Max for Live en el proyecto, cada toma guarda el nombre de su escena o localizador, su tonalidad y sus acordes, y TONO da la tónica del proyecto. Sin él, el plugin es el de siempre. `Source/link/MasterLink.*` y `Tools/master_link` son copias de la carpeta `MasterLink`: los cambios se hacen allí. `Source/link/LiveInfo.*` es lo propio de Singer Loop.
+Con el dispositivo de Max for Live en el proyecto, cada toma guarda el nombre de su escena o localizador, su tonalidad y sus acordes, y TONO da la tónica del proyecto. SECCIÓN graba hasta el localizador siguiente y SEGUIR ESCENA cambia de loop con la escena que lanzas. Sin él, el plugin es el de siempre. `Source/link/MasterLink.*` y `Tools/master_link` son copias de la carpeta `MasterLink`: los cambios se hacen allí. `Source/link/LiveInfo.*` es lo propio de Singer Loop.
 
 ## Relación con la 1.0
 

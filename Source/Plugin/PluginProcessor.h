@@ -79,6 +79,8 @@ private:
     std::atomic<float>* pTone = nullptr;
     std::atomic<float>* pVolume = nullptr;
     std::atomic<float>* pInput = nullptr;
+    std::atomic<float>* pSection = nullptr;
+    std::atomic<float>* pScene = nullptr;
     std::atomic<float>* pTrigMode = nullptr;
     std::atomic<float>* pTrig[sl::kNumCommands] = {};
 
